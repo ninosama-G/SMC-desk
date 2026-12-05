@@ -57,171 +57,21 @@ async function tg(text, extra) {
   } catch (e) { console.log('Telegram failed', e.message); }
 }
 
-// ---------- SMC logic ----------
-const ema = (a, n) => { const k = 2 / (n + 1); let e = a[0]; return a.map(v => e = v * k + e * (1 - k)); };
-const atr = (c, n = 14) => {
-  let s = 0, q = 0;
-  for (let i = Math.max(1, c.length - n); i < c.length; i++) {
-    s += Math.max(c[i].h - c[i].l, Math.abs(c[i].h - c[i - 1].c), Math.abs(c[i].l - c[i - 1].c)); q++;
-  }
-  return s / q;
-};
-function piv(c, n = 3) {
-  const H = [], L = [];
-  for (let i = n; i < c.length - n; i++) {
-    let h = 1, l = 1;
-    for (let j = 1; j <= n; j++) {
-      if (c[i].h <= c[i - j].h || c[i].h <= c[i + j].h) h = 0;
-      if (c[i].l >= c[i - j].l || c[i].l >= c[i + j].l) l = 0;
-    }
-    if (h) H.push(i);
-    if (l) L.push(i);
-  }
-  return { H, L };
+// ---------- SMC logic lives in engine.js (shared with the phone app and the backtest) ----------
+const numOrNull = v => (v === undefined || v === '' ? null : +v);
+function parseBlackouts(v) { // NEWS_BLACKOUT="18:30/10/15,20:00" = HH:MM/minutes before/minutes after (your zone)
+  return (v || '').split(',').map(x => x.trim()).filter(Boolean).map(x => { const [hm, b, a] = x.split('/'); return { hm, before: b === undefined ? 10 : +b, after: a === undefined ? 10 : +a }; });
 }
-function adx(c, n = 14) {
-  if (c.length < n * 2) return 0;
-  const tr = [], pdm = [], mdm = [];
-  for (let i = 1; i < c.length; i++) {
-    const up = c[i].h - c[i - 1].h, dn = c[i - 1].l - c[i].l;
-    pdm.push(up > dn && up > 0 ? up : 0);
-    mdm.push(dn > up && dn > 0 ? dn : 0);
-    tr.push(Math.max(c[i].h - c[i].l, Math.abs(c[i].h - c[i - 1].c), Math.abs(c[i].l - c[i - 1].c)));
-  }
-  const sm = a => { let s = a.slice(0, n).reduce((x, y) => x + y, 0); const out = [s]; for (let i = n; i < a.length; i++) { s = s - s / n + a[i]; out.push(s); } return out; };
-  const str = sm(tr), spdm = sm(pdm), smdm = sm(mdm), dx = [];
-  for (let i = 0; i < str.length; i++) {
-    const pdi = 100 * spdm[i] / (str[i] || 1), mdi = 100 * smdm[i] / (str[i] || 1);
-    dx.push(100 * Math.abs(pdi - mdi) / ((pdi + mdi) || 1));
-  }
-  const adxArr = sm(dx).map(v => v / n);
-  return adxArr.length ? adxArr[adxArr.length - 1] : 0;
-}
-// previous day high/low from 1H candles (5am-to-5am trading day, same as the rest of the bot)
-function prevDayLevels(h1, tz) {
-  const days = {};
-  for (const x of h1) { const k = tradingDay(x.t, tz); (days[k] = days[k] || []).push(x); }
-  const keys = Object.keys(days).sort();
-  if (keys.length < 2) return null;
-  const y = days[keys[keys.length - 2]];
-  return { pdh: Math.max(...y.map(x => x.h)), pdl: Math.min(...y.map(x => x.l)) };
-}
-// equal highs / equal lows: two or more swing points within EQ_TOL of each other
-function equalLevels(h1) {
-  const { H, L } = piv(h1, 2), tol = EQ_TOL;
-  const grp = (idxs, key) => {
-    const vals = idxs.map(i => h1[i][key]).sort((a, b) => a - b), out = [];
-    let i = 0;
-    while (i < vals.length) {
-      let j = i; while (j + 1 < vals.length && vals[j + 1] <= vals[i] * (1 + tol)) j++;
-      if (j > i) out.push((vals[i] + vals[j]) / 2);
-      i = j + 1;
-    }
-    return out;
-  };
-  return { eqh: grp(H, 'h'), eql: grp(L, 'l') };
-}
-// the swept level must be a PDH/PDL or an equal-high/equal-low cluster, not just any pivot
-function nearLevel(px, levels, tol) { return levels.some(v => Math.abs(px - v) <= Math.abs(v) * tol); }
-// did this sweep take out a key level? Yes if the wick pierced it and closed back, or the swept swing sits on it
-// (levels may be mirrored/negative for shorts, so every comparison uses the level's size)
-function sweptLevel(c, s, p, levels, tol) {
-  for (const v of levels) {
-    if (c[s].l < v && c[s].c > v && v - c[s].l <= Math.abs(v) * 0.01) return v;
-    if (Math.abs(c[p].l - v) <= Math.abs(v) * tol) return v;
-  }
-  return null;
-}
-// nearest opposing internal liquidity on the 1H, for the target; falls back to 2R
-function internalTarget(h1, dir, en, sl) {
-  const { H, L } = piv(h1, 2), risk = Math.abs(en - sl), minTp = dir === 'LONG' ? en + MIN_RR * risk : en - MIN_RR * risk;
-  const pool = dir === 'LONG' ? H.map(i => h1[i].h).filter(v => v > en * 1.001) : L.map(i => h1[i].l).filter(v => v < en * 0.999);
-  if (!pool.length) return minTp;
-  const nearest = dir === 'LONG' ? Math.min(...pool) : Math.max(...pool);
-  const rr = Math.abs(nearest - en) / risk;
-  return rr >= MIN_RR ? nearest : minTp; // never target below the minimum reward-to-risk
-}
-
-function scanLong(c, a, levels) {
-  const n = c.length, { H, L } = piv(c);
-  for (let s = n - 1; s >= n - 16; s--) {
-    const p = [...L].reverse().find(i => i < s - 2 && s - i <= 60 && c[s].l < c[i].l && c[s].c > c[i].l &&
-      Math.min(...c.slice(i + 1, s).map(x => x.l)) >= c[i].l);
-    if (p === undefined) continue;
-    const lv = levels ? sweptLevel(c, s, p, levels, EQ_TOL * 3) : null;
-    if (levels && lv === null && REQUIRE_LEVEL) continue; // must be a real stop hunt of PDH/PDL or EQH/EQL, not just any swing
-    const ph = [...H].reverse().find(i => i < s);
-    if (ph === undefined) continue;
-    let d = -1;
-    for (let i = s; i < Math.min(s + 7, n); i++) {
-      if (c[i].c > c[i].o && c[i].c - c[i].o >= 0.8 * a && c[i].c > c[ph].h) { d = i; break; }
-    }
-    if (d < 0) continue;
-    let ob = -1;
-    for (let i = d - 1; i >= Math.max(0, s - 4); i--) { if (c[i].c < c[i].o) { ob = i; break; } }
-    if (ob < 0) continue;
-    const lo = c[ob].l, hi = c[ob].h, en = (lo + hi) / 2, sl = c[s].l - 0.1 * a;
-    return { t: c[s].t, age: n - 1 - d, lvl: c[p].l, lo, hi, en, sl, tp: en + 2 * (en - sl), major: lv !== null };
-  }
-  return null;
-}
-const mir = c => c.map(x => ({ t: x.t, o: -x.o, h: -x.l, l: -x.h, c: -x.c }));
-// h1: 1H candles for bias, ADX, PDH/PDL, EQH/EQL and the internal-liquidity target; tz for the trading-day split
-function analyze(all, now = new Date(), h1, tz) {
-  const c = all.slice(0, -1), px = all[all.length - 1].c, a = atr(c);
-  const cl = c.map(x => x.c), e50 = ema(cl, 50).at(-1), e200 = ema(cl, 200).at(-1);
-  const up5 = e50 > e200 && px > e50, dn5 = e50 < e200 && px < e50, h = now.getUTCHours(), found = [];
-  const kz = (h >= 7 && h < 10) || (h >= 12 && h < 15);
-  let up = up5, dn = dn5, adxV = null, levels = null;
-  if (h1 && h1.length >= 40) {
-    const hc = h1.map(x => x.c), he50 = ema(hc, 50).at(-1), he200 = ema(hc, Math.min(200, hc.length - 1)).at(-1);
-    up = he50 > he200 && px > he50; dn = he50 < he200 && px < he50;
-    adxV = adx(h1);
-    const pd = prevDayLevels(h1, tz || 'UTC'), eq = equalLevels(h1);
-    levels = [...(eq.eqh || []), ...(eq.eql || [])]; if (pd) levels.push(pd.pdh, pd.pdl);
-  }
-  const flat = adxV !== null && adxV < ADX_MIN;
-  const L = scanLong(c, a, levels); if (L) found.push({ dir: 'LONG', ...L });
-  const m = scanLong(mir(c), a, levels && levels.map(v => -v));
-  if (m) found.push({ dir: 'SHORT', t: m.t, age: m.age, lvl: -m.lvl, lo: -m.hi, hi: -m.lo, en: -m.en, sl: -m.sl, tp: -m.tp, major: m.major });
-  found.forEach(x => {
-    const lg = x.dir === 'LONG'; let sc = 65;
-    if (h1) sc -= 20; // level-anchored setups start a bit lower; confluence below adds it back
-    if (lg ? up : dn) sc += 15;
-    if (kz) sc += 10;
-    if ((px >= x.lo && px <= x.hi) || Math.abs(px - x.en) <= a * 0.6) sc += 10;
-    if (x.major) sc += 20; // confirmed PDH/PDL or EQH/EQL sweep
-    if (adxV !== null && !flat) sc += 10;
-    if (h1 && h1.length >= 10) x.tp = internalTarget(h1, x.dir, x.en, x.sl);
-    const prog = (lg ? px - x.en : x.en - px) / Math.abs(x.en - x.sl);
-    x.sc = Math.max(0, Math.min(100, sc));
-    x.st = lg ? (px <= x.sl ? 'INVALID' : px >= x.tp ? 'DONE' : prog >= 1 ? 'MISSED' : px <= x.hi ? 'IN ZONE' : 'WAITING')
-              : (px >= x.sl ? 'INVALID' : px <= x.tp ? 'DONE' : prog >= 1 ? 'MISSED' : px >= x.lo ? 'IN ZONE' : 'WAITING');
-    x.live = x.st === 'IN ZONE' || x.st === 'WAITING';
-  });
-  if (flat) found.forEach(x => x.live = false); // ADX below floor: too choppy, hold off
-  if (MIN_STOP > 0) found.forEach(x => { if (Math.abs(x.en - x.sl) / x.en < MIN_STOP / 100) x.live = false; });
-  if (KZ_ONLY && !kz) found.forEach(x => x.live = false);
-  found.sort((p, q) => (q.live - p.live) || (q.sc - p.sc) || (p.age - q.age));
-  return { px, up, dn, adx: adxV, flat, sig: found[0] || null };
-}
+const E = require('./engine.js').create({
+  MIN, ADX_MIN, MIN_STOP, MIN_RR, KZ_ONLY, EQ_TOL, REQUIRE_LEVEL, MAX_TRADES, CUT: +(process.env.CUTOFF_HOUR || 21),
+  LEGACY_SCORE: process.env.LEGACY_SCORE === '1', HTF_ONLY: process.env.HTF_ONLY === 'on',
+  DAILY_LOSS_R: numOrNull(process.env.DAILY_LOSS_R), MAX_HEAT_R: numOrNull(process.env.MAX_HEAT_R),
+  MAX_SAME_DIR: numOrNull(process.env.MAX_SAME_DIR) === null ? 2 : +process.env.MAX_SAME_DIR, // 0 turns the same-direction cap off
+  BE_AT_R: numOrNull(process.env.BE_AT_R), BLACKOUTS: parseBlackouts(process.env.NEWS_BLACKOUT)
+});
+const { analyze, scanLong, mir, evalOrder, validTz, localParts, localHour, tradingDay } = E;
 
 // ---------- simulated orders ----------
-function evalOrder(o, ms) {
-  const lg = o.dir === 'LONG', ev = [];
-  for (const x of ms) {
-    if (o.st === 'PENDING') {
-      if (lg ? x.l <= o.en : x.h >= o.en) { o.st = 'OPEN'; o.fillT = x.t; ev.push('fill'); }
-      else if (lg ? x.h >= o.tp : x.l <= o.tp) { o.st = 'CANCELLED'; o.closeT = x.t; ev.push('cancel'); return ev; }
-      else if (x.t - o.created > 12 * TFMS[o.tf]) { o.st = 'CANCELLED'; o.closeT = x.t; ev.push('expire'); return ev; }
-    }
-    if (o.st === 'OPEN') {
-      if (lg ? x.l <= o.sl : x.h >= o.sl) { o.st = 'LOSS'; o.r = -1; o.closeT = x.t; ev.push('loss'); return ev; }
-      if (lg ? x.h >= o.tp : x.l <= o.tp) { o.st = 'WIN'; o.r = o.rr; o.closeT = x.t; ev.push('win'); return ev; }
-    }
-  }
-  return ev;
-}
 function summary(orders) {
   const cl = orders.filter(o => o.st === 'WIN' || o.st === 'LOSS');
   const cp = cl.reduce((a, o) => a + o.r * o.risk, 0), w = cl.filter(o => o.st === 'WIN').length;
@@ -235,35 +85,15 @@ const WURL = (process.env.WORKER_URL || '').replace(/\/$/, ''), WKEY = process.e
 const HELP = 'I am your SMC scanner bot.\nEvery morning at 5am I ask if you want to trade today. Until you choose, I place no new orders. Trades that are already open keep running until target or stop.\n\nCommands:\n/today  trade today\n/nahhh  no trade today\n/status  prices and setups\n/orders  your orders\n/timezone Region/City  set your time zone, for example /timezone Asia/Manila\n\nI check every few minutes, so replies can take up to about 15 minutes.';
 let LAST = {};
 
-// ---------- trading day (starts at 5am in your time zone) ----------
-function validTz(z) { try { new Intl.DateTimeFormat('en', { timeZone: z }); return true; } catch (e) { return false; } }
-const _fmt = {}; // one formatter per time zone (creating one every call is very slow)
-function localParts(ms, tz) {
-  const f = _fmt[tz] || (_fmt[tz] = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }));
-  const o = {};
-  for (const p of f.formatToParts(new Date(ms))) o[p.type] = p.value;
-  return o;
-}
-function localHour(ms, tz) { return parseInt(localParts(ms, tz).hour, 10) % 24; }
+// ---------- trading day (starts at 5am in your time zone; helpers come from engine.js) ----------
 function inWindow(ms, tz) { const h = localHour(ms, tz); return h >= 5 && h < CUT; }
-const _td = new Map();
-function tradingDay(ms, tz) {
-  const key = tz + '|' + ms;
-  let v = _td.get(key);
-  if (v === undefined) {
-    const o = localParts(ms - 5 * 3600e3, tz); v = `${o.year}-${o.month}-${o.day}`;
-    if (_td.size > 60000) _td.clear();
-    _td.set(key, v);
-  }
-  return v;
-}
 const gateOn = (S, td) => !!(S.gate && S.gate.day === td && S.gate.on === true);
 
 function marketLines() {
   return Object.entries(LAST).map(([k, v]) => {
     const [sym, tf] = k.split('|');
     const flat = v.adx != null && v.adx < ADX_MIN;
-    return `${sym.replace('USDT', '')} ${tf}: ${fx(v.px)}, ${v.trend}` + (v.adx != null ? `, ADX ${v.adx.toFixed(0)}${flat ? ' (flat, I wait)' : ''}` : '') + (v.sig ? `, ${v.sig.dir} setup score ${v.sig.sc} (${v.sig.st.toLowerCase()})` : ', no setup');
+    return `${sym.replace('USDT', '')} ${tf}: ${fx(v.px)}, ${v.trend}` + (v.adx != null ? `, ADX ${v.adx.toFixed(0)}${flat ? ' (flat, I wait)' : ''}` : '') + (v.bias ? `, bias D/4H/1H ${v.bias}` : '') + (v.sig ? `, ${v.sig.dir} setup score ${v.sig.sc} (${v.sig.st.toLowerCase()})` : ', no setup');
   }).join('\n');
 }
 function statusText(S, now, td) {
@@ -331,9 +161,14 @@ async function commands(S) {
   return want;
 }
 
-let h1cache_;
+let h1cache_, KC = {};
+async function kget(sym, tf, limit = 300) { // one download per symbol/timeframe per run
+  const key = `${sym}|${tf}|${limit}`;
+  if (!KC[key]) KC[key] = get(`/api/v3/klines?symbol=${sym}&interval=${tf}&limit=${limit}`).then(r => r.map(toC));
+  return KC[key];
+}
 async function main() {
-  h1cache_ = null;
+  h1cache_ = null; KC = {};
   let S = { orders: [], started: 0 };
   try { S = JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch (e) {}
   delete S.last; delete S.updated;
@@ -379,9 +214,14 @@ async function main() {
     try {
       const h1cache = h1cache_ || (h1cache_ = {});
       if (!h1cache[sym]) h1cache[sym] = (await get(`/api/v3/klines?symbol=${sym}&interval=${BIAS_TF}&limit=250`)).map(toC);
-      const k = (await get(`/api/v3/klines?symbol=${sym}&interval=${tf}&limit=300`)).map(toC);
-      const r = analyze(k, new Date(), h1cache[sym], S.tz), x = r.sig;
-      LAST[`${sym}|${tf}`] = { px: r.px, trend: r.up ? 'uptrend' : r.dn ? 'downtrend' : 'no clear trend', sig: x ? { dir: x.dir, sc: x.sc, st: x.st } : null, adx: r.adx };
+      const k = await kget(sym, tf);
+      const ex = { tf };
+      const ps = E.peerOf(sym);
+      if (ps && process.env.SMT !== 'off') { try { ex.peer = (await kget(ps, tf)).slice(0, -1); } catch (e) {} } // missing peer data is not a failed SMT
+      try { ex.d1 = await kget(sym, '1d', 250); ex.h4 = await kget(sym, '4h', 250); } catch (e) {}
+      const r = analyze(k, new Date(), h1cache[sym], S.tz, ex), x = r.sig;
+      const bias = ex.d1 && ex.h4 ? `${E.trendOf(ex.d1) || '?'}/${E.trendOf(ex.h4) || '?'}/${E.trendOf(h1cache[sym]) || '?'}` : null;
+      LAST[`${sym}|${tf}`] = { px: r.px, trend: r.up ? 'uptrend' : r.dn ? 'downtrend' : 'no clear trend', sig: x ? { dir: x.dir, sc: x.sc, st: x.st } : null, adx: r.adx, bias };
       if (!x || !x.live || x.sc < MIN) continue;
       if (S.tradesPlaced.n >= MAX_TRADES) continue; // already took the day's best setups
       const id = `${sym}|${tf}|${x.dir}|${x.t}`;
@@ -397,8 +237,12 @@ async function main() {
         }
         continue;
       }
+      const block = E.riskBlock(S.orders, x, now, S.tz); // paper risk desk; open trades keep running
+      if (block) { console.log(`${sym} ${x.dir} skipped: ${block}`); continue; }
       const o = { id, sym, tf, dir: x.dir, en: x.en, sl: x.sl, tp: x.tp, rr: Math.abs(x.tp - x.en) / Math.abs(x.en - x.sl),
-        sc: x.sc, risk: BAL * RISK / 100, created: now, chk: now, st: 'PENDING' };
+        sc: x.sc, risk: BAL * RISK / 100, created: now, chk: now, st: 'PENDING',
+        session: x.session, scoreWhy: (x.why || []).filter(q => q.hit).map(q => q.id + ':' + q.pts).join(' '), smt: x.smt === true ? 1 : x.smt === false ? 0 : undefined, fvg: x.fvg ? 1 : undefined };
+      Object.keys(o).forEach(q => o[q] === undefined && delete o[q]);
       S.orders.unshift(o);
       S.tradesPlaced.n++;
       await tg(`${sym.replace('USDT', '')} ${x.dir} order placed (${tf})\nLimit ${fx(x.en)}  Stop ${fx(x.sl)}  Target ${fx(x.tp)}\nScore ${x.sc}/100  (${S.tradesPlaced.n}/${MAX_TRADES} for today)`);
@@ -419,6 +263,8 @@ async function main() {
           if (e === 'fill') await tg(`${name} ${o.dir} filled at ${fx(o.en)}`);
           if (e === 'win') await tg(`${name} ${o.dir} TARGET HIT ${usd(o.r * o.risk)} (+${o.rr.toFixed(1)}R)\n${summary(S.orders)}`);
           if (e === 'loss') await tg(`${name} ${o.dir} STOP HIT ${usd(-o.risk)} (-1R)\n${summary(S.orders)}`);
+          if (e === 'be-set') await tg(`${name} ${o.dir} stop moved to breakeven (+${(+process.env.BE_AT_R).toFixed(1)}R reached)`);
+          if (e === 'be') await tg(`${name} ${o.dir} closed at breakeven (0R)\n${summary(S.orders)}`);
           if (e === 'cancel' || e === 'expire') await tg(`${name} ${o.dir} order cancelled (${e === 'expire' ? 'never filled' : 'price ran away'})`);
         }
         if (ms.length) o.chk = ms[ms.length - 1].t + 6e4;

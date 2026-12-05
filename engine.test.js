@@ -1,0 +1,103 @@
+// Node-only test, no network: node engine.test.js   (exits 1 on any failure)
+const assert = require('assert');
+const { create } = require('./engine.js');
+const E = create({ MIN_RR: 2 });
+let fails = 0;
+const test = (name, fn) => { try { fn(); console.log('ok   ' + name); } catch (e) { fails++; console.log('FAIL ' + name + ': ' + e.message); } };
+const T0 = Date.UTC(2026, 9, 5, 9, 0), STEP = 9e5;
+const bar = (i, o, h, l, c) => ({ t: T0 + i * STEP, o, h, l, c });
+
+// Handmade chart: swing low 98 (idx 40), swing high 104 (idx 50), sweep of 98 at idx 56 (wick 97.4, close back above),
+// small bearish candle 57 = order block, strong bullish CHoCH candle 58 closing above 104, then a quiet pull back into the block.
+function sweepChoch(flip) {
+  const c = [];
+  for (let i = 0; i < 40; i++) { const b = 100 + Math.sin(i / 3) * 1.2; c.push(bar(i, b, b + 0.8, b - 0.8, b + 0.2)); }
+  c.push(bar(40, 99, 99.4, 98, 98.6));
+  for (let i = 41; i < 47; i++) c.push(bar(i, 99.5 + (i - 41) * 0.5, 100.4 + (i - 41) * 0.5, 99 + (i - 41) * 0.4, 100 + (i - 41) * 0.5));
+  for (let i = 47; i < 50; i++) c.push(bar(i, 102.4, 103.2, 101.8, 102.8));
+  c.push(bar(50, 103, 104, 102.5, 103.2));
+  for (let i = 51; i < 56; i++) c.push(bar(i, 102 - (i - 51) * 0.8, 102.4 - (i - 51) * 0.8, 101.3 - (i - 51) * 0.8, 101.6 - (i - 51) * 0.8));
+  c.push(bar(56, 99.2, 99.4, 97.4, 98.8));       // sweep: wick below 98, closes back above it
+  c.push(bar(57, 99.1, 99.4, 98.4, 98.7));       // bearish candle = order block
+  c.push(bar(58, 98.8, 105.6, 98.6, 105.4));     // displacement: closes in the top of its range, above the 104 swing high
+  for (let i = 59; i < 63; i++) c.push(bar(i, 105.2 - (i - 59) * 1.4, 105.6 - (i - 59) * 1.4, 104.4 - (i - 59) * 1.4, 104.4 - (i - 59) * 1.4));
+  c.push(bar(63, 99.8, 100.2, 99.5, 99.7));     // pull-back toward the block
+  c.push(bar(64, 99.7, 99.8, 99.2, 99.3));       // candle in progress (excluded from analysis, gives the price: inside the block)
+  return flip ? c.map(x => ({ t: x.t, o: 200 - x.o, h: 200 - x.l, l: 200 - x.h, c: 200 - x.c })) : c;
+}
+
+test('handmade sweep then CHoCH returns a LONG signal', () => {
+  const r = E.analyze(sweepChoch(false), new Date(T0 + 64 * STEP), null, 'UTC'), x = r.sig;
+  assert(x, 'no signal'); assert.strictEqual(x.dir, 'LONG');
+  assert(x.sc >= 0 && x.sc <= 100, 'score out of range ' + x.sc);
+  assert(x.en >= x.lo && x.en <= x.hi, 'entry not inside the order block');
+  assert(x.sl < 97.4, 'stop not under the sweep wick');
+  assert((x.tp - x.en) / (x.en - x.sl) >= 2 - 1e-9, 'target below minimum RR');
+  assert(Array.isArray(x.why) && x.why.length >= 6, 'score checklist missing');
+  assert(x.why.some(q => q.id === 'sweep' && q.hit), 'sweep chip missing');
+  assert.strictEqual(x.st, 'IN ZONE'); assert(x.live, 'setup should be live');
+});
+test('mirrored chart returns a SHORT signal with stop above the sweep', () => {
+  const x = E.analyze(sweepChoch(true), new Date(T0 + 64 * STEP), null, 'UTC').sig;
+  assert(x && x.dir === 'SHORT'); assert(x.en >= x.lo && x.en <= x.hi); assert(x.sl > 200 - 97.4);
+  assert((x.en - x.tp) / (x.sl - x.en) >= 2 - 1e-9);
+});
+test('displacement outside the outer 25% caps the score', () => {
+  const c = sweepChoch(false); c[58] = bar(58, 98.8, 112, 98.6, 105.4); // still breaks the swing high, but closes mid-range
+  const strong = E.analyze(sweepChoch(false), new Date(T0 + 64 * STEP), null, 'UTC').sig;
+  const weak = E.analyze(c, new Date(T0 + 64 * STEP), null, 'UTC').sig;
+  assert(strong && weak, 'both charts must give a signal'); assert.strictEqual(strong.dOuter, true); assert.strictEqual(weak.dOuter, false);
+  assert(weak.sc < strong.sc, 'weak displacement should score lower'); assert(/outer 25%/.test(weak.why[0].label));
+  assert.strictEqual(create({ LEGACY_SCORE: true }).analyze(c, new Date(T0 + 64 * STEP), null, 'UTC').sig.why[0].pts, 65); // old scoring ignores it
+});
+test('trading day starts at 05:00 local', () => {
+  const ms = Date.UTC(2026, 11, 4, 23, 29); // 04:59 IST on Dec 5
+  assert.strictEqual(E.tradingDay(ms, 'Asia/Kolkata'), '2026-12-04');
+  assert.strictEqual(E.tradingDay(ms + 2 * 6e4, 'Asia/Kolkata'), '2026-12-05');
+});
+test('session ribbon: windows, time left, next killzone', () => {
+  const r = E.sessionRibbon(Date.UTC(2026, 11, 5, 8, 30), 'Asia/Kolkata');
+  assert.strictEqual(r.key, 'lkz'); assert.strictEqual(r.left, 90); assert(r.killzone);
+  assert.strictEqual(r.nextKz.name, 'NY killzone'); assert.strictEqual(r.nextKz.inMin, 210);
+  assert.strictEqual(r.segs[0].from, '05:30'); // Asia opens 00:00 UTC = 05:30 IST
+});
+test('breakeven moves the stop and closes at 0R', () => {
+  const B = create({ BE_AT_R: 1 }), o = { dir: 'LONG', st: 'OPEN', en: 100, sl: 99, tp: 102, rr: 2, tf: '15m', created: 0 };
+  assert.deepStrictEqual(B.evalOrder(o, [{ t: 1, h: 101.2, l: 100.1 }]), ['be-set']); assert.strictEqual(o.sl, 100);
+  assert.deepStrictEqual(B.evalOrder(o, [{ t: 2, h: 100.5, l: 99.9 }]), ['be']); assert.strictEqual(o.st, 'BE'); assert.strictEqual(o.r, 0);
+});
+test('plain orders still win and lose as before', () => {
+  const w = { dir: 'SHORT', st: 'PENDING', en: 100, sl: 101, tp: 98, rr: 2, tf: '15m', created: 0 };
+  E.evalOrder(w, [{ t: 1, h: 100.2, l: 99.5 }, { t: 2, h: 99, l: 97.9 }]); assert.strictEqual(w.st, 'WIN'); assert.strictEqual(w.r, 2);
+  const l = { dir: 'LONG', st: 'OPEN', en: 100, sl: 99, tp: 102, rr: 2, tf: '15m', created: 0 };
+  E.evalOrder(l, [{ t: 1, h: 100.5, l: 98.9 }]); assert.strictEqual(l.st, 'LOSS'); assert.strictEqual(l.r, -1);
+});
+test('risk desk: same-direction cap, daily loss lock, heat, blackout', () => {
+  const ms = Date.UTC(2026, 11, 5, 8, 0), x = { dir: 'LONG' }, open = d => ({ st: 'OPEN', dir: d });
+  assert.strictEqual(E.riskBlock([open('LONG')], x, ms, 'UTC'), null);
+  assert(/same-direction/.test(E.riskBlock([open('LONG'), open('LONG')], x, ms, 'UTC')));
+  assert.strictEqual(create({ MAX_SAME_DIR: 0 }).riskBlock([open('LONG'), open('LONG'), open('LONG')], x, ms, 'UTC'), null);
+  const lost = [{ st: 'LOSS', r: -1, closeT: ms - 36e5 }, { st: 'LOSS', r: -1, closeT: ms - 72e5 }];
+  assert.strictEqual(E.riskBlock(lost, x, ms, 'UTC'), null); // lock is off by default
+  assert(/loss lock/.test(create({ DAILY_LOSS_R: 2 }).riskBlock(lost, x, ms, 'UTC')));
+  assert(/heat/.test(create({ MAX_HEAT_R: 1, MAX_SAME_DIR: 0 }).riskBlock([open('SHORT')], x, ms, 'UTC')));
+  const NB = create({ BLACKOUTS: [{ hm: '08:10', before: 15, after: 15 }] });
+  assert(/blackout/.test(NB.riskBlock([], x, ms, 'UTC'))); assert.strictEqual(NB.riskBlock([], x, ms + 3 * 36e5, 'UTC'), null);
+});
+test('SMT: peer that did not sweep confirms, missing data is not a failure', () => {
+  const x = { pt: 10, t: 20 }, pc = []; for (let i = 8; i <= 22; i++) pc.push({ t: i, h: 101, l: i === 10 ? 98 : 99 });
+  assert.strictEqual(E.smtCheck('LONG', x, pc), true);
+  pc[8].l = 97; assert.strictEqual(E.smtCheck('LONG', x, pc), false);
+  assert.strictEqual(E.smtCheck('LONG', x, null), null);
+});
+test('dealing range, BOS/CHoCH and ladder on a synthetic 1H series', () => {
+  const h = []; let p = 100;
+  for (let i = 0; i < 120; i++) { p += Math.sin(i / 5) * 1.5 + 0.05; h.push({ t: T0 - (120 - i) * 36e5, o: p, h: p + 1, l: p - 1, c: p + 0.2 }); }
+  const dr = E.dealingRange(h); assert(dr && dr.hi > dr.lo && Math.abs(dr.eq - (dr.hi + dr.lo) / 2) < 1e-9);
+  const b = E.lastBreak(h); assert(b && (b.type === 'BOS' || b.type === 'CHoCH'));
+  const lad = E.ladder(h, h.at(-1).c, 1.5, T0, 'UTC'); assert(lad.length > 0);
+  for (let i = 1; i < lad.length; i++) assert(lad[i].atr >= lad[i - 1].atr, 'ladder not nearest first');
+  assert(typeof E.watchText(lad, h, h.at(-1).c).text === 'string');
+});
+console.log(fails ? `${fails} test(s) failed` : 'all tests passed');
+process.exit(fails ? 1 : 0);
