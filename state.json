@@ -69,5 +69,8 @@
   "day": "2026-11-13",
   "on": true
  },
- "closedDay": "2026-11-13"
+ "closedDay": "2026-11-13",
+ "missed": [
+  "BTCUSDT|15m|SHORT|1796460300000"
+ ]
 }
