@@ -99,5 +99,46 @@ test('dealing range, BOS/CHoCH and ladder on a synthetic 1H series', () => {
   for (let i = 1; i < lad.length; i++) assert(lad[i].atr >= lad[i - 1].atr, 'ladder not nearest first');
   assert(typeof E.watchText(lad, h, h.at(-1).c).text === 'string');
 });
+// ---------- extra playbooks ----------
+const bar2 = (t, o, h, l, c) => ({ t, o, h, l, c }), U = (y, m, d, h, mi) => Date.UTC(y, m - 1, d, h, mi);
+function pullSeries() {
+  const t0 = U(2026, 12, 7, 0, 0) - 130 * STEP, c = []; let p = 100;
+  for (let i = 0; i < 125; i++) { p += 0.1; c.push(bar2(t0 + i * STEP, p - 0.05, p + 0.15, p - 0.15, p + 0.05)); }
+  const b = p, n = c.length;
+  c.push(bar2(t0 + n * STEP, b, b + 0.05, b - 1.5, b - 1.3));          // dips under the EMA20
+  c.push(bar2(t0 + (n + 1) * STEP, b - 1.3, b - 0.1, b - 1.4, b - 0.2)); // reclaims it, strong close
+  c.push(bar2(t0 + (n + 2) * STEP, b - 0.2, b - 0.15, b - 0.3, b - 0.25));
+  return c;
+}
+function h1Up() { const o = []; let p = 90; const t0 = U(2026, 12, 7, 8, 0) - 250 * 36e5; for (let i = 0; i < 250; i++) { p += 0.05; o.push(bar2(t0 + i * 36e5, p, p + 0.1, p - 0.1, p + 0.04)); } return o; }
+test('trend pullback: LONG after a dip to the EMA20 in an uptrend, stop under the dip', () => {
+  const c = pullSeries(), x = create({ PLAYBOOKS: 'pull' }).analyze(c, new Date(c[c.length - 2].t + STEP), h1Up(), 'Asia/Kolkata').sig;
+  assert(x, 'no signal'); assert.strictEqual(x.dir, 'LONG'); assert.strictEqual(x.kind, 'pull');
+  assert(x.sl < x.en && x.tp > x.en && x.sc >= 0 && x.sc <= 100 && x.live);
+  assert((x.tp - x.en) / (x.en - x.sl) >= 2 - 1e-9, 'target below minimum RR'); assert(x.why.some(q => q.id === 'base' && q.hit));
+  assert.strictEqual(create({}).analyze(c, new Date(c[c.length - 2].t + STEP), h1Up(), 'Asia/Kolkata').sig, null, 'extra playbooks must be off by default');
+});
+test('Asia sweep in London: LONG after the Asia low is swept in the killzone', () => {
+  const day = U(2026, 12, 7, 0, 0), h1 = [], t0 = day - 120 * 36e5;
+  for (let i = 0; i < 130; i++) h1.push(bar2(t0 + i * 36e5, 100, 100.5, 99.5, 100.05));
+  const h1b = h1.filter(q => q.t <= day + 8 * 36e5), c = [];
+  for (let t = day - 120 * STEP; t < day + 8 * 36e5 + STEP; t += STEP) c.push(bar2(t, 100, 100.2, 99.8, 100.05));
+  c.push(bar2(day + 8 * 36e5 + STEP, 99.6, 99.7, 99.2, 99.65)); c.push(bar2(day + 8 * 36e5 + 2 * STEP, 99.65, 99.7, 99.6, 99.66));
+  const x = create({ PLAYBOOKS: 'sess' }).analyze(c, new Date(day + 8 * 36e5 + 2 * STEP), h1b, 'Asia/Kolkata').sig;
+  assert(x && x.dir === 'LONG' && x.kind === 'sess'); assert(x.sl < 99.2, 'stop must sit under the sweep wick'); assert(x.sc >= 0 && x.sc <= 100);
+  assert(x.why.some(q => q.id === 'kz' && q.hit), 'killzone chip');
+  const late = create({ PLAYBOOKS: 'sess' }).analyze(c, new Date(day + 14 * 36e5), h1b, 'Asia/Kolkata').sig; // same chart, but not in the London killzone
+  assert(!late || late.kind !== 'sess' || !late.live || late.sc < x.sc, 'outside the killzone must not score as well');
+});
+test('box breakout: LONG on the first strong close above a box ceiling, entry at the ceiling', () => {
+  const t0 = U(2026, 12, 7, 0, 0) - 70 * STEP, c = [];
+  for (let i = 0; i < 50; i++) c.push(bar2(t0 + i * STEP, 99.8, 100.3, 99.5, 99.9));
+  c.push(bar2(t0 + 50 * STEP, 100.3, 101.0, 100.1, 100.6));
+  for (let i = 51; i < 62; i++) c.push(bar2(t0 + i * STEP, 100.2, 100.6, 99.2, 100.1));
+  c.push(bar2(t0 + 62 * STEP, 100.4, 101.7, 100.3, 101.6)); c.push(bar2(t0 + 63 * STEP, 101.6, 101.7, 101.4, 101.5));
+  const x = create({ PLAYBOOKS: 'box' }).analyze(c, new Date(c[c.length - 2].t + STEP), null, 'UTC').sig;
+  assert(x && x.dir === 'LONG' && x.kind === 'box'); assert.strictEqual(x.en, 101); assert(x.sl < 99.2 && x.tp > x.en);
+  assert((x.tp - x.en) / (x.en - x.sl) >= 2 - 1e-9);
+});
 console.log(fails ? `${fails} test(s) failed` : 'all tests passed');
 process.exit(fails ? 1 : 0);

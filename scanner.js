@@ -64,7 +64,8 @@ function parseBlackouts(v) { // NEWS_BLACKOUT="18:30/10/15,20:00" = HH:MM/minute
 }
 const E = require('./engine.js').create({
   MIN, ADX_MIN, MIN_STOP, MIN_RR, KZ_ONLY, EQ_TOL, REQUIRE_LEVEL, MAX_TRADES, CUT: +(process.env.CUTOFF_HOUR || 21),
-  LEGACY_SCORE: process.env.LEGACY_SCORE === '1', PD_ONLY: process.env.PD_ONLY === '1', HTF_ONLY: process.env.HTF_ONLY === 'on',
+  LEGACY_SCORE: process.env.LEGACY_SCORE === '1', PD_ONLY: process.env.PD_ONLY === '1',
+  PLAYBOOKS: process.env.PLAYBOOKS || 'smc,pull,sess,box', // setup types to trade: smc, pull, sess, box (set PLAYBOOKS=smc for the original setup only) HTF_ONLY: process.env.HTF_ONLY === 'on',
   DAILY_LOSS_R: numOrNull(process.env.DAILY_LOSS_R), MAX_HEAT_R: numOrNull(process.env.MAX_HEAT_R),
   MAX_SAME_DIR: numOrNull(process.env.MAX_SAME_DIR) === null ? 2 : +process.env.MAX_SAME_DIR, // 0 turns the same-direction cap off
   BE_AT_R: numOrNull(process.env.BE_AT_R), BLACKOUTS: parseBlackouts(process.env.NEWS_BLACKOUT)
@@ -232,7 +233,7 @@ async function main() {
           S.missed.unshift(id); S.missed = S.missed.slice(0, 150);
           const why = S.gate && S.gate.day === td && S.gate.on === false ? 'you chose no trade today'
             : gateOn(S, td) ? `new orders are paused after ${CUT}:00 until 5am` : 'you have not chosen today yet';
-          await tg(`${sym.replace('USDT', '')} ${x.dir} setup spotted (${tf}), but I am closed: ${why}. No order placed.\nWould-be entry ${fx(x.en)}  Stop ${fx(x.sl)}  Target ${fx(x.tp)}\nScore ${x.sc}/100` +
+          await tg(`${sym.replace('USDT', '')} ${x.dir} setup spotted (${tf}${x.kind && x.kind !== 'smc' ? ', ' + x.playbook : ''}), but I am closed: ${why}. No order placed.\nWould-be entry ${fx(x.en)}  Stop ${fx(x.sl)}  Target ${fx(x.tp)}\nScore ${x.sc}/100` +
             (windowOpen && !gateOn(S, td) ? '\nSend /today if you want me to trade from now on.' : ''));
         }
         continue;
@@ -241,11 +242,11 @@ async function main() {
       if (block) { console.log(`${sym} ${x.dir} skipped: ${block}`); continue; }
       const o = { id, sym, tf, dir: x.dir, en: x.en, sl: x.sl, tp: x.tp, rr: Math.abs(x.tp - x.en) / Math.abs(x.en - x.sl),
         sc: x.sc, risk: BAL * RISK / 100, created: now, chk: now, st: 'PENDING',
-        session: x.session, scoreWhy: (x.why || []).filter(q => q.hit).map(q => q.id + ':' + q.pts).join(' '), smt: x.smt === true ? 1 : x.smt === false ? 0 : undefined, fvg: x.fvg ? 1 : undefined };
+        session: x.session, kind: x.kind && x.kind !== 'smc' ? x.kind : undefined, scoreWhy: (x.why || []).filter(q => q.hit).map(q => q.id + ':' + q.pts).join(' '), smt: x.smt === true ? 1 : x.smt === false ? 0 : undefined, fvg: x.fvg ? 1 : undefined };
       Object.keys(o).forEach(q => o[q] === undefined && delete o[q]);
       S.orders.unshift(o);
       S.tradesPlaced.n++;
-      await tg(`${sym.replace('USDT', '')} ${x.dir} order placed (${tf})\nLimit ${fx(x.en)}  Stop ${fx(x.sl)}  Target ${fx(x.tp)}\nScore ${x.sc}/100  (${S.tradesPlaced.n}/${MAX_TRADES} for today)`);
+      await tg(`${sym.replace('USDT', '')} ${x.dir} order placed (${tf}${x.kind && x.kind !== 'smc' ? ', ' + x.playbook : ''})\nLimit ${fx(x.en)}  Stop ${fx(x.sl)}  Target ${fx(x.tp)}\nScore ${x.sc}/100  (${S.tradesPlaced.n}/${MAX_TRADES} for today)`);
     } catch (e) { console.log(`scan ${sym} ${tf} failed:`, e.message); }
   }
 
@@ -258,8 +259,9 @@ async function main() {
       const ms = (await get(`/api/v3/klines?symbol=${sym}&interval=1m&startTime=${Math.floor(from / 6e4) * 6e4}&limit=1000`)).map(toC)
         .filter(x => x.t + 6e4 <= Date.now());
       for (const o of act) {
-        const name = sym.replace('USDT', '');
+        const name = sym.replace('USDT', ''); let moved = false;
         for (const e of evalOrder(o, ms.filter(x => x.t >= Math.floor(o.chk / 6e4) * 6e4))) {
+          moved = true;
           if (e === 'fill') await tg(`${name} ${o.dir} filled at ${fx(o.en)}`);
           if (e === 'win') await tg(`${name} ${o.dir} TARGET HIT ${usd(o.r * o.risk)} (+${o.rr.toFixed(1)}R)\n${summary(S.orders)}`);
           if (e === 'loss') await tg(`${name} ${o.dir} STOP HIT ${usd(-o.risk)} (-1R)\n${summary(S.orders)}`);
@@ -267,7 +269,8 @@ async function main() {
           if (e === 'be') await tg(`${name} ${o.dir} closed at breakeven (0R)\n${summary(S.orders)}`);
           if (e === 'cancel' || e === 'expire') await tg(`${name} ${o.dir} order cancelled (${e === 'expire' ? 'never filled' : 'price ran away'})`);
         }
-        if (ms.length) o.chk = ms[ms.length - 1].t + 6e4;
+        // save the check point only when something happened or 15 minutes passed, so a scan every minute does not make a commit every minute
+        if (ms.length && (moved || ms[ms.length - 1].t + 6e4 - o.chk >= 9e5)) o.chk = ms[ms.length - 1].t + 6e4;
       }
     } catch (e) { console.log(`track ${sym} failed:`, e.message); }
   }
@@ -287,7 +290,7 @@ async function main() {
     } catch (e) { console.log('worker report failed', e.message); }
   }
 
-  if (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch') // you tapped Run workflow: prove that scanner alerts reach Telegram
+  if (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' && process.env.SCAN_SOURCE !== 'worker') // a scan started by the Cloudflare clock stays quiet; you tapped Run workflow: prove that scanner alerts reach Telegram
     await tg('Manual scan finished. Scanner alerts reach Telegram.\n' + statusText(S, now, td));
 
   S.orders = S.orders.slice(0, 1000);

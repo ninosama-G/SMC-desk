@@ -58,6 +58,19 @@ The phone keeps its own copies (worker address and key, Telegram token, chat id,
 
 Flat ADX, minimum stop and killzone-only still switch a setup off whatever its score. Missing SMT data is not a failed SMT.
 
+## Setup types (playbooks)
+
+The bot can look for four kinds of setup. More types means more orders, but not automatically more profit: run the backtest and keep only the types that hold up.
+
+| Id | Setup | Entry | Stop |
+|---|---|---|---|
+| `smc` | Sweep of a key level, CHoCH displacement, order block | order block midpoint | beyond the sweep wick |
+| `pull` | Trend pullback: 1H trend, price dips to the 15m EMA20 and closes back with the trend | close of the signal candle | beyond the dip |
+| `sess` | Asia high/low swept in the London killzone, closed back inside | close of the signal candle | beyond the sweep wick |
+| `box` | Box breakout: a high that held 4+ candles, first strong close above it | retest of the box ceiling | box floor |
+
+Every type uses the same score chips (pattern 45, 1H trend 15, killzone 10, ADX 10, a type-specific bonus 10, premium/discount) and the same minimum score, targets, risk desk and Telegram alerts. Choose the types with `PLAYBOOKS` (default `smc,pull,sess,box`, set `PLAYBOOKS=smc` for the original setup only) or in the app under Settings. Raise `MAX_TRADES` (default 3 new orders a day) in `scan.yml` if you want more orders.
+
 ## Risk desk (paper)
 
 These only stop **new** orders. Open trades always keep running.

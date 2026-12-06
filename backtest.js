@@ -133,7 +133,7 @@ function stats(trades, t0, t1, days, cancelled, unresolved) {
 // ---------- compare settings ----------
 // The first seven rows are the original comparison. They run on the OLD book (old scoring, no same-direction cap, no new gates)
 // so their numbers stay reproducible. The last three rows each switch on one new tool against that baseline.
-const OLD = { LEGACY_SCORE: '1', MAX_SAME_DIR: '0', HTF_ONLY: 'off', DAILY_LOSS_R: '', MAX_HEAT_R: '', BE_AT_R: '', NEWS_BLACKOUT: '' };
+const OLD = { LEGACY_SCORE: '1', PLAYBOOKS: 'smc', MAX_SAME_DIR: '0', HTF_ONLY: 'off', DAILY_LOSS_R: '', MAX_HEAT_R: '', BE_AT_R: '', NEWS_BLACKOUT: '' };
 const CONFIGS = [
   { name: 'Current: key levels only, ADX 20+', env: {} },
   { name: 'Levels off, ADX 25+, 3R target', env: { REQUIRE_LEVEL: 'off', ADX_MIN: '25', MIN_RR: '3' } },
@@ -145,7 +145,11 @@ const CONFIGS = [
 ].map(c => ({ ...c, env: { ...OLD, ...c.env } })).concat([
   { name: 'Baseline + premium/discount score', env: { ...OLD, PD_ONLY: '1' } },
   { name: 'Baseline + same-direction cap 2', env: { ...OLD, MAX_SAME_DIR: '2' } },
-  { name: 'Baseline + breakeven at 1R', env: { ...OLD, BE_AT_R: '1' } }
+  { name: 'Baseline + breakeven at 1R', env: { ...OLD, BE_AT_R: '1' } },
+  { name: 'Baseline + trend pullback setups', env: { ...OLD, PLAYBOOKS: 'smc,pull' } },
+  { name: 'Baseline + Asia sweep (London) setups', env: { ...OLD, PLAYBOOKS: 'smc,sess' } },
+  { name: 'Baseline + box breakout setups', env: { ...OLD, PLAYBOOKS: 'smc,box' } },
+  { name: 'Baseline + all extra setup types', env: { ...OLD, PLAYBOOKS: 'smc,pull,sess,box' } }
 ]);
 function runChild(cfg) {
   return new Promise(res => {

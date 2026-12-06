@@ -15,7 +15,8 @@
     PD_ONLY: false,         // with LEGACY_SCORE: switch on just the premium/discount chip (backtest row)
     HTF_ONLY: false,        // hard block against Daily/4H trend (default off)
     DAILY_LOSS_R: null, MAX_HEAT_R: null, MAX_SAME_DIR: 2, BE_AT_R: null, // risk desk (paper). null = off, MAX_SAME_DIR 0 = off
-    BLACKOUTS: []           // [{ hm: '18:30', before: 10, after: 10 }] in the user's time zone
+    BLACKOUTS: [],          // [{ hm: '18:30', before: 10, after: 10 }] in the user's time zone
+    PLAYBOOKS: 'smc'        // setup types to look for: smc (sweep+CHoCH+OB), pull (trend pullback), sess (Asia sweep in London), box (box breakout)
   };
   const SESS = [['asia', 'Asia', 0, 7], ['lkz', 'London killzone', 7, 10], ['lon', 'London', 10, 12], ['nkz', 'NY killzone', 12, 15], ['npm', 'NY PM', 15, 21]];
 
@@ -259,6 +260,44 @@
       return [row('Daily', f.d1), row('4H', f.h4), row('1H', f.h1), row(f.exTf || 'Exec', f.ex)];
     }
 
+    // ---------- extra playbooks (each looks at the last closed candle only) ----------
+    const PB = new Set(Array.isArray(C.PLAYBOOKS) ? C.PLAYBOOKS : String(C.PLAYBOOKS || 'smc').split(',').map(q => q.trim()));
+    const PBN = { smc: 'Sweep + CHoCH + OB', pull: 'Trend pullback', sess: 'Asia sweep in London', box: 'Box breakout' };
+    const BONUS = { pull: 'Strong close with the trend (top 40% of the candle)', sess: 'Sweep wick at least 0.3 ATR past the Asia extreme', box: 'Strong breakout candle (body 1 ATR, outer 30%)' };
+    const riskOk = (en, sl, a) => { const r = Math.abs(en - sl); return r >= 0.3 * a && r <= 4 * a; };
+    // trend pullback: 1H trend and exec EMA20>EMA50, price dipped to the EMA20 and closed back with the trend
+    function pullSetup(c, e20, e50, a, up, dn, i) {
+      const x = c[i], rng = x.h - x.l; if (i < 52 || rng <= 0) return null;
+      let lo3 = Infinity, hi3 = -Infinity, tl = false, ts = false, dl = false, ds = false;
+      for (let j = i - 2; j <= i; j++) { lo3 = Math.min(lo3, c[j].l); hi3 = Math.max(hi3, c[j].h); if (c[j].l <= e20[j]) tl = true; if (c[j].h >= e20[j]) ts = true; if (j < i && c[j].c <= e20[j]) dl = true; if (j < i && c[j].c >= e20[j]) ds = true; }
+      if (up && e20[i] > e50[i] && tl && dl && x.c > e20[i] && x.c > x.o) { const sl = lo3 - 0.1 * a; if (riskOk(x.c, sl, a)) return { dir: 'LONG', en: x.c, sl, bonus: (x.c - x.l) / rng >= 0.6 }; }
+      if (dn && e20[i] < e50[i] && ts && ds && x.c < e20[i] && x.c < x.o) { const sl = hi3 + 0.1 * a; if (riskOk(x.c, sl, a)) return { dir: 'SHORT', en: x.c, sl, bonus: (x.h - x.c) / rng >= 0.6 }; }
+      return null;
+    }
+    // Asia range swept during the London killzone, then closed back inside
+    function sessSetup(c, a, as, i) {
+      const x = c[i], h = new Date(x.t).getUTCHours();
+      if (!as || !as.done || h < 7 || h > 9 || as.hi - as.lo < a) return null;
+      if (x.l < as.lo && x.c > as.lo && x.c > x.o) { const sl = x.l - 0.1 * a; if (riskOk(x.c, sl, a)) return { dir: 'LONG', en: x.c, sl, bonus: as.lo - x.l >= 0.3 * a, lvl: as.lo }; }
+      if (x.h > as.hi && x.c < as.hi && x.c < x.o) { const sl = x.h + 0.1 * a; if (riskOk(x.c, sl, a)) return { dir: 'SHORT', en: x.c, sl, bonus: x.h - as.hi >= 0.3 * a, lvl: as.hi }; }
+      return null;
+    }
+    // box breakout (Darvas style): a high that held 4+ candles, floor = lowest low since, entry on the retest of the ceiling
+    function boxSetup(c, a, i) {
+      if (i < 45) return null;
+      const x = c[i], rng = x.h - x.l, body = Math.abs(x.c - x.o); if (rng <= 0 || body < 0.6 * a) return null;
+      for (const dir of [1, -1]) {
+        let k = -1, m = dir > 0 ? 0 : 1e18;
+        for (let j = i - 40; j < i; j++) { const v = dir > 0 ? c[j].h : c[j].l; if (dir > 0 ? v > m : v < m) { m = v; k = j; } }
+        if (k < i - 30 || k > i - 4) continue;
+        let f = dir > 0 ? 1e18 : 0; for (let j = k; j < i; j++) f = dir > 0 ? Math.min(f, c[j].l) : Math.max(f, c[j].h);
+        const hgt = Math.abs(m - f); if (hgt < 1.2 * a || hgt > 6 * a) continue;
+        if (dir > 0 && x.c > m && x.c > x.o && c[i - 1].c <= m) { const sl = f - 0.1 * a; if (riskOk(m, sl, a)) return { dir: 'LONG', en: m, sl, bonus: body >= a && (x.c - x.l) / rng >= 0.7, lvl: m }; }
+        if (dir < 0 && x.c < m && x.c < x.o && c[i - 1].c >= m) { const sl = f + 0.1 * a; if (riskOk(m, sl, a)) return { dir: 'SHORT', en: m, sl, bonus: body >= a && (x.h - x.c) / rng >= 0.7, lvl: m }; }
+      }
+      return null;
+    }
+
     // ---------- analysis ----------
     function analyze(all, now, h1, tz, ex) {
       now = now || new Date(); ex = ex || {};
@@ -275,14 +314,35 @@
         levels = [...(eq.eqh || []), ...(eq.eql || [])]; if (pd) levels.push(pd.pdh, pd.pdl);
       }
       const flat = adxV !== null && adxV < C.ADX_MIN;
-      const L = scanLong(c, a, levels); if (L) found.push({ dir: 'LONG', ...L });
-      const m = scanLong(mir(c), a, levels && levels.map(v => -v));
-      if (m) found.push({ dir: 'SHORT', t: m.t, age: m.age, lvl: -m.lvl, lo: -m.hi, hi: -m.lo, en: -m.en, sl: -m.sl, tp: -m.tp, major: m.major,
+      const L = PB.has('smc') ? scanLong(c, a, levels) : null; if (L) found.push({ dir: 'LONG', kind: 'smc', ...L });
+      const m = PB.has('smc') ? scanLong(mir(c), a, levels && levels.map(v => -v)) : null;
+      if (m) found.push({ dir: 'SHORT', kind: 'smc', t: m.t, age: m.age, lvl: -m.lvl, lo: -m.hi, hi: -m.lo, en: -m.en, sl: -m.sl, tp: -m.tp, major: m.major,
         pt: m.pt, d: m.d, dOuter: m.dOuter, fvg: m.fvg ? { lo: -m.fvg.hi, hi: -m.fvg.lo } : null });
+      const n = c.length, wantPB = PB.has('pull') || PB.has('sess') || PB.has('box');
+      if (wantPB && n > 60) {
+        const e20 = PB.has('pull') ? ema(cl, 20) : null, e50s = PB.has('pull') ? ema(cl, 50) : null;
+        const as = PB.has('sess') && h1 && h1.length >= 40 ? sessionRanges(h1, now.getTime(), tz || 'UTC').asia : null;
+        for (const i of [n - 1, n - 2]) {
+          const raw = [];
+          if (PB.has('pull') && h1 && h1.length >= 40) raw.push(['pull', pullSetup(c, e20, e50s, a, up, dn, i)]);
+          if (PB.has('sess')) raw.push(['sess', sessSetup(c, a, as, i)]);
+          if (PB.has('box')) raw.push(['box', boxSetup(c, a, i)]);
+          for (const [kind, s] of raw) if (s) found.push({ dir: s.dir, kind, t: c[i].t, age: n - 1 - i, lvl: s.lvl || s.en, lo: s.en - 0.2 * a, hi: s.en + 0.2 * a,
+            en: s.en, sl: s.sl, tp: s.en + 2 * (s.en - s.sl), major: false, pt: null, fvg: null, bonus: s.bonus });
+        }
+      }
       const pdOn = !C.LEGACY_SCORE || C.PD_ONLY;
       if (found.length && pdOn && h1 && h1.length >= 40) dr = dealingRange(h1);
       found.forEach(x => {
         const lg = x.dir === 'LONG', chips = [], add = (id, label, pts, hit) => chips.push({ id, label, pts, hit: !!hit });
+        x.playbook = PBN[x.kind || 'smc'];
+        if (x.kind && x.kind !== 'smc') {
+          add('base', x.playbook + ' setup', 45, true);
+          add('trend', 'With 1H trend', 15, lg ? up : dn);
+          add('kz', 'Killzone', 10, kz);
+          add('bonus', BONUS[x.kind], 10, x.bonus);
+          add('adx', 'ADX not flat', 10, adxV !== null && !flat);
+        } else {
         const base = h1 ? 45 : 65, weak = !C.LEGACY_SCORE && x.dOuter === false;
         add('sweep', weak ? 'Sweep + CHoCH + OB (displacement not in outer 25%)' : 'Sweep + CHoCH + OB', weak ? Math.min(base, 30) : base, true);
         add('key', 'Key level swept (PDH/PDL/EQ)', 20, x.major);
@@ -290,12 +350,13 @@
         add('kz', 'Killzone', 10, kz);
         add('ob', 'Price in order block', 10, (px >= x.lo && px <= x.hi) || Math.abs(px - x.en) <= a * 0.6);
         add('adx', 'ADX not flat', 10, adxV !== null && !flat);
+        }
         if (pdOn) {
           x.zone = dr ? (x.en < dr.eq ? 'discount' : 'premium') : null;
           const agree = x.zone && (lg ? x.zone === 'discount' : x.zone === 'premium');
           if (x.zone && !agree) add('pdx', 'Premium/discount fights the trade', -15, true); else add('pd', 'Premium/discount agrees', 10, agree);
         }
-        if (!C.LEGACY_SCORE) {
+        if (!C.LEGACY_SCORE && (!x.kind || x.kind === 'smc')) {
           add('fvg', 'FVG ∩ OB', 5, x.fvg);
           x.smt = ex.peer ? smtCheck(x.dir, x, ex.peer) : null;
           add('smt', 'SMT divergence', 5, x.smt === true);
@@ -377,7 +438,7 @@
 
     return { cfg: C, analyze, evalOrder, scanLong, mir, tradingDay, localParts, localHour, validTz, piv, ema, atr, adx, fx,
       prevDayLevels, equalLevels, equalGroups, internalTarget, ladder, watchText, sessionRanges, sessionRibbon, biasStack, dealingRange,
-      trendOf, lastBreak, smtCheck, peerOf, killzone, riskBlock, closedRToday, openHeat, inBlackout, hmText };
+      trendOf, lastBreak, smtCheck, peerOf, killzone, riskBlock, closedRToday, openHeat, inBlackout, hmText, PBN };
   }
-  return { create, DEFAULTS, TFMS, SESS, mir, piv, ema, atr, adx, tradingDay, localParts, validTz, trendOf, lastBreak, dealingRange, smtCheck, peerOf, sessionRibbon, killzone, hmText };
+  return { create, DEFAULTS, PLAYBOOK_NAMES: { smc: 'Sweep + CHoCH + OB', pull: 'Trend pullback', sess: 'Asia sweep in London', box: 'Box breakout' }, TFMS, SESS, mir, piv, ema, atr, adx, tradingDay, localParts, validTz, trendOf, lastBreak, dealingRange, smtCheck, peerOf, sessionRibbon, killzone, hmText };
 });

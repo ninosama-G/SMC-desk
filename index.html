@@ -150,6 +150,10 @@ body{padding-bottom:96px}
 <div class="card" id="set2" style="display:flex;flex-direction:column;gap:8px">
   <h2 class="sh" style="margin-top:0">Risk desk (paper)</h2>
   <div class="mut">These only stop NEW paper orders. Open trades always keep running.</div>
+  <label>Setup types the bot may trade (more types = more orders, but not automatically more profit; check the backtest)</label>
+  <div id="pbs" class="chips" style="flex-wrap:wrap;margin-bottom:8px">
+    <button data-pb="smc">Sweep + CHoCH + OB</button><button data-pb="pull">Trend pullback</button><button data-pb="sess">Asia sweep in London</button><button data-pb="box">Box breakout</button>
+  </div>
   <label>HTF only: block trades against the Daily or 4H trend</label><select id="htf"><option value="off">Off</option><option value="on">On</option></select>
   <label>Max orders in the same direction across BTC, ETH and SOL (0 = off)</label><input id="sdir" type="number" min="0" step="1">
   <label>Daily loss lock in R (empty = off)</label><input id="dlr" type="number" step="0.5">
@@ -216,7 +220,8 @@ async function klines(sym){
 const MAX_TRADES=3;
 const numN=v=>(v===undefined||v===null||v===''||isNaN(+v))?null:+v;
 function parseBO(t){return String(t||'').split(',').map(x=>x.trim()).filter(Boolean).map(x=>{const[hm,b,a]=x.split('/');return{hm,before:b===undefined?10:+b,after:a===undefined?10:+a}})}
-function cfgNow(){return{MIN:S.min,REQUIRE_LEVEL:S.reqLevel!==false,HTF_ONLY:!!S.htfOnly,DAILY_LOSS_R:numN(S.dlr),MAX_HEAT_R:numN(S.heat),MAX_SAME_DIR:numN(S.sameDir)===null?2:+S.sameDir,BE_AT_R:numN(S.beR),BLACKOUTS:parseBO(S.news)}}
+const ALLPB=['smc','pull','sess','box'];
+function cfgNow(){return{PLAYBOOKS:(S.pb&&S.pb.length?S.pb:ALLPB),MIN:S.min,REQUIRE_LEVEL:S.reqLevel!==false,HTF_ONLY:!!S.htfOnly,DAILY_LOSS_R:numN(S.dlr),MAX_HEAT_R:numN(S.heat),MAX_SAME_DIR:numN(S.sameDir)===null?2:+S.sameDir,BE_AT_R:numN(S.beR),BLACKOUTS:parseBO(S.news)}}
 var _E=null,_Ek='';
 function ENG(){const c=cfgNow(),k=JSON.stringify(c);if(!_E||k!==_Ek){_E=SMC.create(c);_Ek=k}return _E}
 const HTF={};let htfAt={};
@@ -271,9 +276,9 @@ function handle(sym,r,k){
     if(!S.tradesPlaced||S.tradesPlaced.day!==tday())S.tradesPlaced={day:tday(),n:0};
     const id=`${sym}|${S.tf}|${x.dir}|${x.t}`;
     if(!S.orders.some(o=>o.id===id)&&S.tradesPlaced.n<MAX_TRADES&&!riskHold(id,x)){
-      S.orders.unshift({id,sym,tf:S.tf,dir:x.dir,en:x.en,sl:x.sl,tp:x.tp,rr:Math.abs(x.tp-x.en)/Math.abs(x.en-x.sl),sc:x.sc,risk:S.bal*S.risk/100,created:Date.now(),st:'PENDING',session:x.session,scoreWhy:(x.why||[]).filter(q=>q.hit).map(q=>q.id+':'+q.pts).join(' '),smt:x.smt===true?1:x.smt===false?0:undefined,fvg:x.fvg?1:undefined});
+      S.orders.unshift({id,sym,tf:S.tf,dir:x.dir,en:x.en,sl:x.sl,tp:x.tp,rr:Math.abs(x.tp-x.en)/Math.abs(x.en-x.sl),sc:x.sc,risk:S.bal*S.risk/100,created:Date.now(),st:'PENDING',session:x.session,kind:x.kind&&x.kind!=='smc'?x.kind:undefined,scoreWhy:(x.why||[]).filter(q=>q.hit).map(q=>q.id+':'+q.pts).join(' '),smt:x.smt===true?1:x.smt===false?0:undefined,fvg:x.fvg?1:undefined});
       S.tradesPlaced.n++;
-      notify(`${name} ${x.dir} order placed`,`Limit ${fx(x.en)}  SL ${fx(x.sl)}  TP ${fx(x.tp)}\nScore ${x.sc}/100 (${S.tradesPlaced.n}/${MAX_TRADES} today)`);
+      notify(`${name} ${x.dir} order placed${x.kind&&x.kind!=='smc'?' ('+x.playbook+')':''}`,`Limit ${fx(x.en)}  SL ${fx(x.sl)}  TP ${fx(x.tp)}\nScore ${x.sc}/100 (${S.tradesPlaced.n}/${MAX_TRADES} today)`);
     }
   }
   manageOrders(sym,r,k);
@@ -389,7 +394,7 @@ function renderJournal(){
     return `<div class="mut" style="margin-top:8px">${t}</div>`+ks.map(k=>{const g=m[k],ex=g.r/g.n;return `<div class="r1 lad"><span>${names&&names[k]||k}</span><span class="mut">${g.n} trades, ${Math.round(g.w/g.n*100)}% win</span><b class="${cls(ex)}" style="margin-left:auto">${ex>=0?'+':''}${ex.toFixed(2)}R each</b></div>`}).join('')};
   const kz=o=>{const k=sess(o);return k==='lkz'||k==='nkz'?'Killzone':'Outside killzone'};
   put($('#jrn'),`<div class="r1"><h2 style="margin:0">Journal</h2><span class="mut" style="margin-left:auto">expectancy = average R per trade</span></div>`
-    +(O.length?tab('By session',grp(sess),ST)+tab('By coin',grp(o=>o.sym.replace('USDT','')))+tab('Killzone vs outside',grp(kz))
+    +(O.length?tab('By session',grp(sess),ST)+tab('By setup type',grp(o=>o.kind||'smc'),SMC.PLAYBOOK_NAMES)+tab('By coin',grp(o=>o.sym.replace('USDT','')))+tab('Killzone vs outside',grp(kz))
       +'<div class="mut" style="margin-top:8px">Orders saved before this update use the time they were placed to find their session. Small samples mean little. A score is not a win probability.</div>'
       :'<div class="mut">No closed trades yet.</div>'));
 }
@@ -482,7 +487,7 @@ function watchHtml(){
     if(!r)return `<div class="ord mut">${n} loading...</div>`;
     if(r.err)return `<div class="ord mut">${n} could not load (${r.err}). Retrying.</div>`;
     const x=r.sig,cx=r.ctx;let body;
-    if(x)body=`<div class="mut">${x.dir} setup, score ${x.sc}, ${x.st.toLowerCase()}${x.block?' · blocked: '+x.block:''}${x.fvg?' · FVG \u2229 OB':''}${x.smt===true?' · SMT':''}${x.zone?' · '+x.zone:''}</div><div class="chips2">`+(x.why||[]).map(q=>`<span class="chip ${q.hit?(q.pts<0?'bad':'hit'):''}">${q.label} ${q.pts>0?'+':''}${q.pts}</span>`).join('')+`</div>`;
+    if(x)body=`<div class="mut">${x.dir} ${x.playbook||''} setup, score ${x.sc}, ${x.st.toLowerCase()}${x.block?' · blocked: '+x.block:''}${x.fvg?' · FVG \u2229 OB':''}${x.smt===true?' · SMT':''}${x.zone?' · '+x.zone:''}</div><div class="chips2">`+(x.why||[]).map(q=>`<span class="chip ${q.hit?(q.pts<0?'bad':'hit'):''}">${q.label} ${q.pts>0?'+':''}${q.pts}</span>`).join('')+`</div>`;
     else body=`<div class="mut">${cx?cx.watch.text:'No setup yet.'}</div>`;
     const lad=cx&&cx.ladder.length?`<details><summary class="mut">Liquidity ladder, nearest first</summary>`+cx.ladder.slice(0,9).map(p=>`<div class="r1 lad"><span>${p.label}</span><b>${fx(p.price)}</b><span class="mut" style="margin-left:auto">${p.atr.toFixed(1)} ATR ${p.side} · ${p.forming?'forming':p.swept?'swept':'untouched'}</span></div>`).join('')+`</details>`:'';
     return `<div class="ord"><div class="r1"><b>${n}</b><span>${fx(r.px)}</span><span class="mut" style="margin-left:auto">${r.up?'Trend up':r.dn?'Trend down':'No clear trend'}</span></div>${body}${lad}</div>`;
@@ -506,6 +511,9 @@ function renderHome(){
     $('#csym').innerHTML=SYMS.map(s=>`<button class="${s===chartSym()?'on':''}" data-cs="${s}">${s.replace('USDT','')}</button>`).join('');$('#ctf').innerHTML=['5m','15m','1h'].map(t=>`<button class="${t===S.tf?'on':''}" data-tf="${t}">${t}</button>`).join('');drawChart()}catch(e){console.log('home render',e)}
 }
 $('#csym').onclick=e=>{const b=e.target.closest&&e.target.closest('[data-cs]');if(b){S.chartSym=b.dataset.cs;save();renderHome()}};
+function renderPB(){const on=new Set(S.pb&&S.pb.length?S.pb:ALLPB);document.querySelectorAll('#pbs [data-pb]').forEach(b=>b.classList.toggle('on',on.has(b.dataset.pb)))}
+$('#pbs').onclick=e=>{const b=e.target.closest&&e.target.closest('[data-pb]');if(!b)return;const on=new Set(S.pb&&S.pb.length?S.pb:ALLPB);on.has(b.dataset.pb)?on.delete(b.dataset.pb):on.add(b.dataset.pb);if(!on.size)on.add('smc');S.pb=ALLPB.filter(k=>on.has(k));save();renderPB();for(const k in R)delete R[k];render();loadAll()};
+renderPB();
 $('#htf').value=S.htfOnly?'on':'off';$('#htf').onchange=e=>{S.htfOnly=e.target.value==='on';save();render()};
 $('#sdir').value=S.sameDir===undefined?2:S.sameDir;$('#sdir').onchange=e=>{S.sameDir=e.target.value===''?2:Math.max(0,+e.target.value);save();render()};
 $('#dlr').value=S.dlr??'';$('#dlr').onchange=e=>{S.dlr=e.target.value;save();render()};
