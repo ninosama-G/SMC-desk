@@ -82,6 +82,7 @@ function child() {
       m1: d.m1.map(a => ({ t: a[0], h: a[2], l: a[3] })), hp: 0, mp: 0, seen: new Set() };
   }
   const base = S[SYMS[0]].c, trades = [], perDay = new Map();
+  const capRaw = process.env.MAX_SAME_DIR, CAP = capRaw === undefined || capRaw === '' ? 2 : +capRaw, book = []; // same-direction cap across coins, like the live bot (0 = off)
   let cancelled = 0, unresolved = 0;
   let i0 = 300; while (i0 < base.length && base[i0].t < data.tStart) i0++;
   for (let i = i0; i < base.length; i++) {
@@ -99,13 +100,16 @@ function child() {
       if (!x || !x.live || x.sc < MINSCORE) continue;
       const id = `${sym}|${x.dir}|${x.t}`;
       if (s.seen.has(id)) continue;
+      if (CAP > 0 && book.filter(b => b.dir === x.dir && b.from <= now && now < b.to).length >= CAP) continue; // risk desk: retried next candle
       s.seen.add(id);
       const o = { id, sym, dir: x.dir, en: x.en, sl: x.sl, tp: x.tp, rr: Math.abs(x.tp - x.en) / Math.abs(x.en - x.sl), created: now, tf: TF, st: 'PENDING' };
       perDay.set(day, (perDay.get(day) || 0) + 1);
       m.evalOrder(o, s.m1.slice(s.mp, s.mp + 20000));
-      if (o.st === 'WIN' || o.st === 'LOSS') {
-        const cost = (FEE * o.en) / Math.abs(o.en - o.sl), net = o.r - cost;   // costs expressed in R
-        trades.push({ sym, dir: o.dir, t: now, win: o.st === 'WIN', r: o.r, net, cost, stop: Math.abs(o.en - o.sl) / o.en });
+      book.push({ dir: o.dir, from: now, to: (o.st === 'WIN' || o.st === 'LOSS' || o.st === 'BE' || o.st === 'CANCELLED') && o.closeT ? o.closeT : Infinity });
+      if (o.st === 'WIN' || o.st === 'LOSS' || o.st === 'BE') {
+        const r0 = Math.abs(o.en - (o.sl0 !== undefined ? o.sl0 : o.sl));       // original risk, even if the stop moved to breakeven
+        const cost = (FEE * o.en) / r0, net = o.r - cost;   // costs expressed in R
+        trades.push({ sym, dir: o.dir, t: now, win: o.st === 'WIN', r: o.r, net, cost, stop: r0 / o.en });
       } else if (o.st === 'CANCELLED') cancelled++; else unresolved++;
     }
   }
@@ -127,6 +131,9 @@ function stats(trades, t0, t1, days, cancelled, unresolved) {
 }
 
 // ---------- compare settings ----------
+// The first seven rows are the original comparison. They run on the OLD book (old scoring, no same-direction cap, no new gates)
+// so their numbers stay reproducible. The last three rows each switch on one new tool against that baseline.
+const OLD = { LEGACY_SCORE: '1', MAX_SAME_DIR: '0', HTF_ONLY: 'off', DAILY_LOSS_R: '', MAX_HEAT_R: '', BE_AT_R: '', NEWS_BLACKOUT: '' };
 const CONFIGS = [
   { name: 'Current: key levels only, ADX 20+', env: {} },
   { name: 'Levels off, ADX 25+, 3R target', env: { REQUIRE_LEVEL: 'off', ADX_MIN: '25', MIN_RR: '3' } },
@@ -135,7 +142,11 @@ const CONFIGS = [
   { name: 'Same + stop 0.5%+, 4R target', env: { REQUIRE_LEVEL: 'off', ADX_MIN: '25', MIN_RR: '4', MIN_STOP_PCT: '0.5' } },
   { name: 'Stop 0.5%+, ADX 30+, 3R target', env: { REQUIRE_LEVEL: 'off', ADX_MIN: '30', MIN_RR: '3', MIN_STOP_PCT: '0.5' } },
   { name: 'Stop 0.5%+, 3R, killzones only', env: { REQUIRE_LEVEL: 'off', ADX_MIN: '25', MIN_RR: '3', MIN_STOP_PCT: '0.5', KILLZONE_ONLY: 'on' } }
-];
+].map(c => ({ ...c, env: { ...OLD, ...c.env } })).concat([
+  { name: 'Baseline + premium/discount score', env: { ...OLD, PD_ONLY: '1' } },
+  { name: 'Baseline + same-direction cap 2', env: { ...OLD, MAX_SAME_DIR: '2' } },
+  { name: 'Baseline + breakeven at 1R', env: { ...OLD, BE_AT_R: '1' } }
+]);
 function runChild(cfg) {
   return new Promise(res => {
     const p = cp.spawn(process.execPath, [__filename, '--child'], { env: { ...process.env, ...cfg.env, BT_DATA: DATA } });

@@ -12,6 +12,7 @@
     MIN: 70, ADX_MIN: 20, MIN_STOP: 0, MIN_RR: 2, KZ_ONLY: false, EQ_TOL: 0.001, REQUIRE_LEVEL: true, MAX_TRADES: 3, CUT: 21,
     DISP_OUTER: 0.25,       // displacement candle must close in the outer 25% of its range
     LEGACY_SCORE: false,    // true = old scoring only (backtest baseline): no P/D, FVG, SMT, displacement cap
+    PD_ONLY: false,         // with LEGACY_SCORE: switch on just the premium/discount chip (backtest row)
     HTF_ONLY: false,        // hard block against Daily/4H trend (default off)
     DAILY_LOSS_R: null, MAX_HEAT_R: null, MAX_SAME_DIR: 2, BE_AT_R: null, // risk desk (paper). null = off, MAX_SAME_DIR 0 = off
     BLACKOUTS: []           // [{ hm: '18:30', before: 10, after: 10 }] in the user's time zone
@@ -103,12 +104,15 @@
     }
     return out;
   }
-  // dealing range = last confirmed 1H swing high and swing low; eq = 50%
+  // dealing range = the latest confirmed 1H swing and the opposite swing just before it (high to low); eq = 50%
   function dealingRange(h1) {
     if (!h1 || h1.length < 20) return null;
     const { H, L } = piv(h1, 2);
     if (!H.length || !L.length) return null;
-    const hi = h1[H.at(-1)].h, lo = h1[L.at(-1)].l;
+    const ih = H[H.length - 1], il = L[L.length - 1];
+    let hi, lo;
+    if (ih > il) { hi = h1[ih].h; const p = [...L].reverse().find(i => i < ih); if (p === undefined) return null; lo = h1[p].l; }
+    else { lo = h1[il].l; const p = [...H].reverse().find(i => i < il); if (p === undefined) return null; hi = h1[p].h; }
     return hi > lo ? { hi, lo, eq: (hi + lo) / 2 } : null;
   }
   // SMT: this coin swept the swing at pt, the peer did not (true), both did (false), no data (null)
@@ -275,7 +279,8 @@
       const m = scanLong(mir(c), a, levels && levels.map(v => -v));
       if (m) found.push({ dir: 'SHORT', t: m.t, age: m.age, lvl: -m.lvl, lo: -m.hi, hi: -m.lo, en: -m.en, sl: -m.sl, tp: -m.tp, major: m.major,
         pt: m.pt, d: m.d, dOuter: m.dOuter, fvg: m.fvg ? { lo: -m.fvg.hi, hi: -m.fvg.lo } : null });
-      if (found.length && !C.LEGACY_SCORE && h1 && h1.length >= 40) dr = dealingRange(h1);
+      const pdOn = !C.LEGACY_SCORE || C.PD_ONLY;
+      if (found.length && pdOn && h1 && h1.length >= 40) dr = dealingRange(h1);
       found.forEach(x => {
         const lg = x.dir === 'LONG', chips = [], add = (id, label, pts, hit) => chips.push({ id, label, pts, hit: !!hit });
         const base = h1 ? 45 : 65, weak = !C.LEGACY_SCORE && x.dOuter === false;
@@ -285,10 +290,12 @@
         add('kz', 'Killzone', 10, kz);
         add('ob', 'Price in order block', 10, (px >= x.lo && px <= x.hi) || Math.abs(px - x.en) <= a * 0.6);
         add('adx', 'ADX not flat', 10, adxV !== null && !flat);
-        if (!C.LEGACY_SCORE) {
+        if (pdOn) {
           x.zone = dr ? (x.en < dr.eq ? 'discount' : 'premium') : null;
           const agree = x.zone && (lg ? x.zone === 'discount' : x.zone === 'premium');
           if (x.zone && !agree) add('pdx', 'Premium/discount fights the trade', -15, true); else add('pd', 'Premium/discount agrees', 10, agree);
+        }
+        if (!C.LEGACY_SCORE) {
           add('fvg', 'FVG ∩ OB', 5, x.fvg);
           x.smt = ex.peer ? smtCheck(x.dir, x, ex.peer) : null;
           add('smt', 'SMT divergence', 5, x.smt === true);
