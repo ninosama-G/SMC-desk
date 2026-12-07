@@ -1,46 +1,121 @@
 # SMC Desk
 
-**Paper trading only.** No real orders are ever placed, no exchange keys are used, and nothing here is financial advice.
-A score is how many SMC conditions line up. It is **not** a win probability.
+A phone-first **paper trading desk** for Smart Money Concepts (SMC) setups on BTC, ETH and SOL.
+It scans for liquidity sweeps, structure shifts and order blocks, places **simulated** orders, tracks them to target or stop, and sends alerts to Telegram.
 
-## How the pieces fit
+> [!IMPORTANT]
+> **Paper trading only.** No real orders are placed, no exchange keys are used, and nothing here is financial advice.
+> A score counts how many SMC conditions line up. It is **not** a win probability.
+
+## Contents
+
+- [Features](#features)
+- [How it fits together](#how-it-fits-together)
+- [Quick start](#quick-start)
+- [Using the app](#using-the-app)
+- [The strategy](#the-strategy)
+- [Risk desk](#risk-desk)
+- [Configuration](#configuration)
+- [Backtest and lab](#backtest-and-lab)
+- [Telegram commands](#telegram-commands)
+- [Development and tests](#development-and-tests)
+- [File map](#file-map)
+- [Troubleshooting](#troubleshooting)
+- [Privacy and security](#privacy-and-security)
+
+## Features
+
+- **Live chart you can touch.** Drag to move through history, pinch or use the buttons to zoom, press and hold to inspect any candle, double-tap to jump back to live. Prices stream in real time.
+- **Four setup types** ("playbooks"): sweep + CHoCH + order block, trend pullback, Asia sweep in London, box breakout.
+- **Transparent scoring.** Every setup shows the checklist of chips that made up its score.
+- **Risk desk.** Same-direction cap, daily loss lock, open heat cap, breakeven stop, HTF-only filter and news blackout windows.
+- **Cloud paper book.** A GitHub Action runs every 5 minutes, 24/7, even when the app is closed.
+- **Safe settings.** Settings are a draft until you review and **Deploy** them. Three risk profiles make it a one-tap choice.
+- **History and journal.** Calendar heat map, win rate by day, expectancy by session, CSV export.
+- **Desk Master.** An optional AI mentor chat with voice, using your own Anthropic API key.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  A[GitHub Actions<br/>scan.yml every 5 min] -->|runs| B[scanner.js]
+  B -->|saves| C[(state.json)]
+  B -->|alerts| T[Telegram bot]
+  W[Cloudflare Worker<br/>optional] <-->|GET /gate, POST /report| B
+  T <--> W
+  P[GitHub Pages<br/>index.html phone app] -->|reads| C
+  P -->|live prices| X[Binance market data]
+  P -.->|optional| W
+```
 
 | Piece | What it is | What it does |
 |---|---|---|
-| **GitHub Pages** | `index.html` (the phone app, opens inside Telegram) | Shows Home, History, Ask and Settings. Runs its own paper book while it is open. |
-| **GitHub Actions** | `scan.yml` runs `scanner.js` every 5 minutes | The cloud paper book. Runs 24/7, saves `state.json`, sends Telegram alerts. |
-| **Cloudflare Worker** | separate project, not in this repo | Answers Telegram commands and holds your "trade today" choice. The scanner asks it (`GET /gate`) and reports to it (`POST /report`). |
-| **Telegram** | your bot | Alerts, and the commands /today /nahhh /status /orders /timezone /help. |
+| **GitHub Pages** | `index.html`, the phone app | Home, History, Ask and Settings. Runs its own paper book while it is open. |
+| **GitHub Actions** | `scan.yml` runs `scanner.js` every 5 minutes | The cloud paper book. Saves `state.json` and sends Telegram alerts. |
+| **Cloudflare Worker** | Separate project, not in this repo | Answers Telegram commands and holds your "trade today" choice. The scanner asks it (`GET /gate`) and reports to it (`POST /report`). The app can also call `/setgate` and `/tz`. |
+| **Telegram** | Your bot | Alerts and commands. |
 
 The scanner never reads Telegram itself when `WORKER_URL` is set. `state.json` is public, so never put secrets in it.
 
-## File map
+## Quick start
 
-| File | Purpose |
+1. **Get the code.** Fork this repository, or upload these files to a new one.
+2. **Turn on GitHub Pages.** Repository **Settings > Pages**, deploy from the `main` branch, root folder. Your app is at `https://<you>.github.io/<repo>/`.
+3. **Add secrets** in **Settings > Secrets and variables > Actions**: `TG_TOKEN`, `TG_CHAT` (and `WORKER_URL`, `WORKER_KEY` if you use the Worker). Never commit the values.
+4. **Enable Actions.** Open the **Actions** tab, enable workflows, then run **scan** once with **Run workflow** to confirm that Telegram receives "Manual scan finished".
+5. **Open the app** on your phone and use **Add to Home screen** so it opens like an app.
+6. **Optional:** in **Settings > Bot and alerts** enter the Worker address and key so the app and the bot share the same "trade today" choice.
+
+## Using the app
+
+### Home
+
+Sessions and killzones, bias stack (Daily, 4H, 1H and the chart timeframe), risk desk status, the **Trading today** switch, balance summary, chart, watch list and live orders.
+
+**The chart**
+
+| Gesture | What it does |
 |---|---|
-| `engine.js` | The one copy of the strategy. Works as `require('./engine.js')` in Node and as `window.SMC` in the browser. |
-| `scanner.js` | Cloud paper book. Exports `analyze`, `evalOrder`, `scanLong`, `mir`, `main`, `tradingDay`. |
-| `index.html` | Phone app. |
-| `sw.js` | Caches the app and `engine.js` for fast starts. |
-| `backtest.js` | Replays the strategy on real history and compares settings (manual Action). |
-| `lab.js` | The training lab (manual Action). |
-| `engine.test.js` | Offline tests. Run `node engine.test.js`. Exit code 1 on failure. |
-| `state.json` | Cloud orders and settings state (committed by the scan workflow only). |
-| `.github/workflows/` | `scan.yml` (every 5 min), `engine.yml` (tests on push and pull request), `backtest.yml`, `lab.yml` (manual). |
+| Drag sideways | Move through history. The view stays put while new candles arrive. |
+| Pinch, mouse wheel, `+` / `-` | Zoom. Pinch keeps the candles under your fingers in place. |
+| Press and hold, then slide | Crosshair with time, open, high, low, close and change for the candle. |
+| Tap | Show or hide the crosshair. It stays until you tap again. |
+| Double-tap or **Live** | Jump back to the newest candle. |
 
-## Secret names (names only, never values)
+The tag next to the title shows **LIVE** or **scrolled back**. Dashed boxes are orders that have not filled yet.
 
-GitHub repository secrets: `TG_TOKEN`, `TG_CHAT`, `WORKER_URL`, `WORKER_KEY`.
-Cloudflare worker secrets: `TG_TOKEN`, `TG_CHAT`, `WORKER_KEY`.
-The phone keeps its own copies (worker address and key, Telegram token, chat id, Desk Master settings, voice) in its local storage.
+**Liquidity ladder.** Under each coin in **Watching**, tap *Liquidity ladder* to see the nearest liquidity pools. It stays open until you tap it again.
 
-## Run the backtest and the lab
+### History
 
-1. In GitHub open **Actions**, choose **backtest** (or **lab**), tap **Run workflow**.
-2. Pick the days of history and the timeframe, then run. The result is sent to Telegram.
-3. The first seven backtest rows are the original comparison and run on the *old book* (old scoring, no same-direction cap, no new gates) so their numbers stay reproducible. The last three rows each switch on one new tool: premium/discount scoring, the same-direction cap of 2, and breakeven at 1R.
+Calendar heat map, win rate by day, profit factor, average R, filters by result and coin, and **Download CSV**.
 
-## Score chips (0 to 100, default minimum 70)
+### Ask
+
+Desk Master explains SMC terms and summarises your orders. Add an Anthropic API key in Settings to unlock free-form answers. The key stays on your phone.
+
+### Settings
+
+Everything that affects trading is a **draft** until you deploy it.
+
+1. Change values, or tap a **risk profile**.
+2. A bar appears: **N changes not deployed**, with **Discard** and **Deploy**.
+3. **Deploy** opens a review sheet that lists each change as old value, new value, with warnings for risky choices. Keys and tokens are never shown on it.
+4. **Confirm and deploy** applies the changes. **Cancel** keeps the draft.
+
+| Profile | Risk per order | Min score | Max same direction | Loss lock | Heat cap | Breakeven | HTF only | Key level |
+|---|---|---|---|---|---|---|---|---|
+| Conservative | 0.5% | 80 | 1 | 2R | 2R | +1R | On | Required |
+| Balanced | 1% | 70 | 2 | 3R | 3R | +1R | Off | Required |
+| Aggressive | 2% | 60 | 3 | Off | 6R | Off | Off | Not required |
+
+Voice and personality settings are the exception: they apply instantly so that you can hear them.
+
+## The strategy
+
+`engine.js` is the single copy of the strategy. It runs in Node (`require('./engine.js')`) and in the browser (`window.SMC`), so the app, the scanner and the backtest always agree.
+
+### Score chips (0 to 100, default minimum 70)
 
 | Chip | Points |
 |---|---|
@@ -56,11 +131,11 @@ The phone keeps its own copies (worker address and key, Telegram token, chat id,
 | FVG overlaps the order block | +5 |
 | SMT divergence (BTC vs ETH, SOL vs BTC) | +5 |
 
-Flat ADX, minimum stop and killzone-only still switch a setup off whatever its score. Missing SMT data is not a failed SMT.
+Flat ADX, minimum stop and killzone-only switch a setup off whatever its score. Missing SMT data is not a failed SMT.
 
-## Setup types (playbooks)
+### Setup types (playbooks)
 
-The bot can look for four kinds of setup. More types means more orders, but not automatically more profit: run the backtest and keep only the types that hold up.
+More types means more orders, not automatically more profit. Run the backtest and keep only the types that hold up.
 
 | Id | Setup | Entry | Stop |
 |---|---|---|---|
@@ -69,9 +144,9 @@ The bot can look for four kinds of setup. More types means more orders, but not 
 | `sess` | Asia high/low swept in the London killzone, closed back inside | close of the signal candle | beyond the sweep wick |
 | `box` | Box breakout: a high that held 4+ candles, first strong close above it | retest of the box ceiling | box floor |
 
-Every type uses the same score chips (pattern 45, 1H trend 15, killzone 10, ADX 10, a type-specific bonus 10, premium/discount) and the same minimum score, targets, risk desk and Telegram alerts. Choose the types with `PLAYBOOKS` (default `smc,pull,sess,box`, set `PLAYBOOKS=smc` for the original setup only) or in the app under Settings. Raise `MAX_TRADES` (default 3 new orders a day) in `scan.yml` if you want more orders.
+Every type uses the same score chips, minimum score, targets, risk desk and alerts.
 
-## Risk desk (paper)
+## Risk desk
 
 These only stop **new** orders. Open trades always keep running.
 
@@ -84,4 +159,107 @@ These only stop **new** orders. Open trades always keep running.
 | HTF only (block against Daily/4H trend) | off | `HTF_ONLY=on` |
 | News blackout `HH:MM/before/after` | off | `NEWS_BLACKOUT` |
 
-The app has the same settings under **Settings, Risk desk**. The cloud scanner cannot read your phone, so set the environment variables in `scan.yml` if you want them there too.
+The app has the same settings under **Settings > Risk rules**. The cloud scanner cannot read your phone, so set the variables in `.github/workflows/scan.yml` if you want them there too.
+
+## Configuration
+
+### Secrets (names only, never values)
+
+| Where | Names |
+|---|---|
+| GitHub repository secrets | `TG_TOKEN`, `TG_CHAT`, `WORKER_URL`, `WORKER_KEY` |
+| Cloudflare Worker secrets | `TG_TOKEN`, `TG_CHAT`, `WORKER_KEY` |
+| Your phone (local storage only) | Worker address and key, Telegram token and chat ID, Anthropic API key, Desk Master settings |
+
+### Scanner environment variables
+
+Set these in the `env:` block of `.github/workflows/scan.yml`.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SYMS` | `BTCUSDT,ETHUSDT,SOLUSDT` | Coins to watch |
+| `TFS` | `15m` | Timeframes to scan (`5m`, `15m`, `1h`) |
+| `PLAYBOOKS` | `smc,pull,sess,box` | Setup types to trade |
+| `MIN` | `70` | Minimum score |
+| `BAL` | `1000` | Starting balance (display currency, no conversion) |
+| `RISK` | `1` | Percent of balance risked per order |
+| `CURRENCY` | `USD` | Display currency |
+| `MAX_TRADES_PER_DAY` | `3` | New orders per trading day |
+| `MIN_RR` | `2` | Smallest reward-to-risk for the target |
+| `MIN_STOP_PCT` | `0` | Skip setups whose stop is closer than this percent of price |
+| `ADX_MIN` | `20` | ADX below this counts as flat |
+| `KILLZONE_ONLY` | off | `on` = only London and New York hours |
+| `REQUIRE_LEVEL` | on | `off` = any swing sweep can qualify |
+| `EQ_TOLERANCE_PCT` | `0.1` | How close two highs or lows count as equal |
+| `BIAS_TF` | `1h` | Bias timeframe |
+| `SMT` | on | `off` disables SMT divergence |
+| `CUTOFF_HOUR` | `21` | No new orders from this hour until 5am (24h clock, your time zone) |
+| `HEARTBEAT_H` | `12` | Hours between check-in messages on active days (0 = off) |
+| `CLOSED_ALERTS` | on | `off` stops "setup spotted while closed" messages |
+
+The trading day starts at **5am** in your time zone. Until you choose **Trade today**, the bot places no new orders.
+
+## Backtest and lab
+
+1. Open **Actions**, choose **backtest** (or **lab**), tap **Run workflow**.
+2. Pick the days of history and the timeframe (backtest) or the days and the round-trip cost (lab), then run. The result is sent to Telegram.
+
+The first seven backtest rows are the original comparison and run on the *old book* (old scoring, no same-direction cap, no new gates) so their numbers stay reproducible. The last three rows each switch on one new tool: premium/discount scoring, the same-direction cap of 2, and breakeven at 1R.
+
+The lab tests several classic strategies with fixed rules (no tuning), trading costs, and a split between the first 60% of the period (train) and the last 40% (test).
+
+## Telegram commands
+
+| Command | What it does |
+|---|---|
+| `/today` | Trade today |
+| `/nahhh` | No trade today (cancels orders that have not filled) |
+| `/status` | Prices and setups |
+| `/orders` | Active and recent orders |
+| `/timezone Region/City` | Set your time zone, for example `/timezone Asia/Manila` |
+| `/help` | List the commands |
+
+Replies can take up to about 15 minutes without the Worker.
+
+## Development and tests
+
+```bash
+node engine.test.js     # offline tests, exit code 1 on failure
+```
+
+The `engine` workflow runs the tests on every push and pull request. There is no build step: the app is plain HTML and JavaScript, and `sw.js` caches it for fast starts. When you change the app, bump the cache name in `sw.js`.
+
+## File map
+
+| File | Purpose |
+|---|---|
+| `index.html` | The phone app (chart, settings, history, chat). |
+| `engine.js` | The strategy. Works as `require('./engine.js')` in Node and as `window.SMC` in the browser. |
+| `scanner.js` | Cloud paper book. Exports `analyze`, `evalOrder`, `scanLong`, `mir`, `main`, `tradingDay`. |
+| `backtest.js` | Replays the strategy on real history and compares settings (manual Action). |
+| `lab.js` | The training lab (manual Action). |
+| `engine.test.js` | Offline tests. |
+| `sw.js`, `manifest.json`, `icon-*.png` | Offline cache and installable app files. |
+| `state.json` | Cloud orders and state. Committed by the scan workflow only. |
+| `.github/workflows/` | `scan.yml` (every 5 min), `engine.yml` (tests), `backtest.yml` and `lab.yml` (manual). |
+
+## Troubleshooting
+
+| Symptom | What to check |
+|---|---|
+| No scan runs and no Telegram alerts | Actions tab: is **scan** enabled and green? Are `TG_TOKEN` and `TG_CHAT` set? Telegram error 401 means a bad token, 400 a wrong chat ID, 403 means open the bot and tap Start. |
+| App shows old screens after an update | Close and reopen it. If it persists, clear the site data once. |
+| Chart says "waiting" instead of LIVE | The price stream is reconnecting. It retries by itself. |
+| No orders are placed | Is **Trade today** on? Is it before the stop hour? Check the risk desk line on Home for a loss lock. |
+| Bot and app use different time zones | Settings > Time zone, deploy, or send `/timezone` to the bot. |
+
+## Privacy and security
+
+- Settings are staged and confirmed, so a stray tap cannot change your risk.
+- Keys and tokens are stored only in your phone's browser storage and are masked in the review sheet.
+- `state.json` is public in the repository. It holds paper orders and settings only, never secrets.
+- Nothing in this project can place a real trade.
+
+## Disclaimer
+
+SMC Desk is an educational paper trading tool. Past results, simulated or backtested, do not predict future results. Nothing here is financial advice.
