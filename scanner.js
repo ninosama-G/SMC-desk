@@ -65,7 +65,8 @@ function parseBlackouts(v) { // NEWS_BLACKOUT="18:30/10/15,20:00" = HH:MM/minute
 const E = require('./engine.js').create({
   MIN, ADX_MIN, MIN_STOP, MIN_RR, KZ_ONLY, EQ_TOL, REQUIRE_LEVEL, MAX_TRADES, CUT: +(process.env.CUTOFF_HOUR || 21),
   LEGACY_SCORE: process.env.LEGACY_SCORE === '1', PD_ONLY: process.env.PD_ONLY === '1',
-  PLAYBOOKS: process.env.PLAYBOOKS || 'smc,pull,sess,box', // setup types to trade: smc, pull, sess, box (set PLAYBOOKS=smc for the original setup only) HTF_ONLY: process.env.HTF_ONLY === 'on',
+  PLAYBOOKS: process.env.PLAYBOOKS || 'smc,pull,sess,box', // setup types to trade: smc, pull, sess, box (set PLAYBOOKS=smc for the original setup only)
+  HTF_ONLY: process.env.HTF_ONLY === 'on',
   DAILY_LOSS_R: numOrNull(process.env.DAILY_LOSS_R), MAX_HEAT_R: numOrNull(process.env.MAX_HEAT_R),
   MAX_SAME_DIR: numOrNull(process.env.MAX_SAME_DIR) === null ? 2 : +process.env.MAX_SAME_DIR, // 0 turns the same-direction cap off
   BE_AT_R: numOrNull(process.env.BE_AT_R), BLACKOUTS: parseBlackouts(process.env.NEWS_BLACKOUT)
