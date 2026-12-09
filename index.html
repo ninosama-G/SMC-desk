@@ -1099,8 +1099,8 @@ function tday(ms){const o=tzp((ms||Date.now())-5*3600e3);return o.year+'-'+o.mon
 function inWindow(){const h=parseInt(tzp(Date.now()).hour,10)%24;return h>=5&&h<(S.cutoff||21)}
 function gateOn(){return !!(S.gate&&S.gate.day===tday()&&S.gate.on===true&&inWindow())}
 function gateTxt(){return S.gate&&S.gate.day===tday()?(S.gate.on?(inWindow()?'ON, placing new orders':'ON, but paused until 5am (no new orders after '+(S.cutoff||21)+':00)'):'OFF, no new orders'):'not chosen yet, no new orders'}
-function setGate(on,manual){
-  S.gate={day:tday(),on:on,manual:!!manual};
+function setGate(on,manual,at){
+  S.gate={day:tday(),on:on,manual:!!manual,at:at||Date.now()};
   if(!on)S.orders.forEach(o=>{if(o.st==='PENDING'){o.st='CANCELLED';o.closeT=Date.now()}});
   save();renderGate();render();
   if(manual&&S.wurl&&S.wkey)callBot('/setgate?on='+(on?'true':'false')).catch(()=>{}); // keep the bot in step
@@ -1108,19 +1108,21 @@ function setGate(on,manual){
 function renderGate(){
   const g=S.gate&&S.gate.day===tday()?S.gate.on:null,el=$('#gate');
   const h=`<div class="r1"><b>Trading today</b><span class="pill ${g===true?'LONG':g===false?'SHORT':''}" style="${g===null?'background:var(--line);color:var(--tx)':''}">${g===true?'ON':g===false?'OFF':'NOT CHOSEN'}</span></div>`
-    +`<div class="mut" style="margin:6px 0 10px">${gateTxt()}. Open trades keep running either way. The day resets at 5am.</div>`
+    +`<div class="mut" style="margin:6px 0 10px">${gateTxt()}. Open trades keep running either way. The day resets at 5am.${S.wurl&&S.wkey?'':'<br>Telegram answers reach this app within about 15 minutes. Add the Worker address in Settings for instant sync.'}</div>`
     +`<div class="bar" style="margin:0"><button class="${g===true?'go':''}" id="gon">Trade today</button><button class="${g===false?'go':''}" id="goff">No trade today</button></div>`;
   if(el.dataset.h===h)return;
   el.dataset.h=h;el.innerHTML=h;
   $('#gon').onclick=()=>setGate(true,true);$('#goff').onclick=()=>setGate(false,true);
 }
-// follow the Telegram bot choice for today, unless you set it by hand in the app
+// keep your own choice when it is the same, or when you tapped by hand and the bot's choice is not newer
+function keepLocal(on,at){const g=S.gate;if(!g||g.day!==tday())return false;if(g.on===on)return true;return !!g.manual&&!(at&&at>(g.at||0))}
+// follow the Telegram bot choice for today (a newer Telegram answer beats an older tap in the app)
 async function syncBot(){
   if(S.wurl&&S.wkey){ // ask the worker directly: a choice made in Telegram shows up at once, no waiting for the next scan
     try{
       const wr=await fetch(S.wurl.replace(/\/$/,'')+'/gate?key='+encodeURIComponent(S.wkey),{cache:'no-store'}),g=await wr.json();
       if(g&&g.tz){BOTTZ=g.tz;tzInfo()}
-      if(g&&typeof g.on==='boolean'&&g.day===tday()&&!(S.gate&&S.gate.day===tday()&&(S.gate.manual||S.gate.on===g.on)))setGate(g.on,false);
+      if(g&&typeof g.on==='boolean'&&g.day===tday()&&!keepLocal(g.on,g.at))setGate(g.on,false,g.at);
     }catch(e){}
   }
   try{
@@ -1129,8 +1131,8 @@ async function syncBot(){
     if(j.tz){BOTTZ=j.tz;tzInfo()}
     const t=j.today;
     if(!t||typeof t.on!=='boolean'||t.day!==tday())return;
-    if(S.gate&&S.gate.day===tday()&&(S.gate.manual||S.gate.on===t.on))return;
-    setGate(t.on,false);
+    if(keepLocal(t.on,t.at))return;
+    setGate(t.on,false,t.at);
   }catch(e){}
 }
 $('#osrc').value=S.src||'app';

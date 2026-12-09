@@ -118,7 +118,7 @@ async function askDay(S, td) {
 }
 async function choose(S, on) {
   const td = tradingDay(Date.now(), S.tz || 'UTC');
-  S.gate = { day: td, on };
+  S.gate = { day: td, on, at: Date.now() }; // 'at' lets the app tell which choice is newer
   if (on) { await tg('Active for today. I will place orders when a setup is ready and message you. Trades that are open keep running until target or stop.'); return; }
   const pend = S.orders.filter(o => o.st === 'PENDING');
   pend.forEach(o => { o.st = 'CANCELLED'; o.closeT = Date.now(); });
@@ -193,7 +193,7 @@ async function main() {
   // 0) read your Telegram choices first
   const want = WURL ? { status: false, orders: false } : await commands(S); // with the Worker, Telegram talks to the Worker instead
   const td = tradingDay(now, S.tz);
-  if (wGate) S.gate = { day: wGate.day, on: wGate.on };
+  if (wGate) S.gate = { day: wGate.day, on: wGate.on, at: wGate.at };
   if (S.askedDay !== td && !(S.gate && S.gate.day === td && typeof S.gate.on === 'boolean')) await askDay(S, td);
   if (wGate && wGate.on === false) {
     const pend = S.orders.filter(o => o.st === 'PENDING');
@@ -208,7 +208,7 @@ async function main() {
     S.closedDay = td;
     await tg(`Trading window closed for today (after ${CUT}:00 your time). I will place no new orders until 5am. Trades that are already open keep running until target or stop, and I will message you when they finish.`);
   }
-  S.today = { day: td, on: S.gate && S.gate.day === td ? S.gate.on : null };
+  S.today = { day: td, on: S.gate && S.gate.day === td ? S.gate.on : null, at: S.gate && S.gate.day === td ? S.gate.at : undefined };
 
   // 1) look for setups; place orders only on days you switched on
   LAST = {};

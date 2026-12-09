@@ -23,6 +23,7 @@ It scans for liquidity sweeps, structure shifts and order blocks, places **simul
 - [Correlated heat](#correlated-heat)
 - [Expectancy dashboard](#expectancy-dashboard)
 - [Bot learning](#bot-learning)
+- [Walk-forward validation](#walk-forward-validation)
 - [Troubleshooting](#troubleshooting)
 - [Privacy and security](#privacy-and-security)
 
@@ -283,3 +284,7 @@ BTC, ETH and SOL tend to move together, so three same-direction trades are close
 ## Expectancy dashboard
 
 The History page opens with an **Expectancy** card built from your closed orders (`performance()` in `engine.js`). It splits results by setup type, score band (70-79, 80-89, 90+) and session. Every row shows the sample size `n`, win rate (wins over all closed trades), average R, expectancy (pWin x average win - pLoss x average loss, per won or lost trade) and profit factor. Under about 20 trades a row is marked as a small sample. The weakest setup-type and score-band combinations get a **Switch off** button. It is staged like every setting: it only counts after you open Settings and press **Deploy**. A switched-off combination blocks new orders only; open trades keep running. For the cloud bot set `DISABLED_COMBOS`, for example `DISABLED_COMBOS=box|70-79`.
+
+## Walk-forward validation
+
+`walkforward.js` replays the same strategy code on real Binance history in rolling windows (default 180 days train, 60 days test, step 30) and tags every trade with its market regime: trending or ranging (efficiency ratio of the last 48 hourly closes, 0.30 or more is trending) and high or low volatility (last 24 hours against the recent median). It ranks each playbook by robustness: the average test result minus half the spread between windows, so a playbook that is good in every window beats one that was great once. A window only counts with 8 or more trades. It also shows how much the train period flattered each playbook, and what happens if you always follow the best playbook of the last train period. Nothing is tuned and no setting is changed. Run it from **Actions > walkforward > Run workflow** (also monthly); the report goes to the log and Telegram. It downloads 1-minute candles for about 390 days, so allow up to an hour. `node walkforward.test.js` checks the maths offline.
