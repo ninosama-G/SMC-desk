@@ -42,6 +42,8 @@ jobs:
           MAX_SAME_DIR: '2'
           # DAILY_LOSS_R: '3'
           # MAX_HEAT_R: '3'
+          # DISABLED_COMBOS: 'box|70-79'   # switch off a setup type + score band (see the app History page)
+          # CORR_HEAT: 'on'   # correlated same-direction trades (BTC/ETH/SOL) count extra against MAX_HEAT_R
           # BE_AT_R: '1'
           # HTF_ONLY: 'on'
           # NEWS_BLACKOUT: '18:30/10/15'
