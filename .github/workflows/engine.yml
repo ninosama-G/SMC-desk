@@ -14,3 +14,4 @@ jobs:
         with:
           node-version: 20
       - run: node engine.test.js
+      - run: node walkforward.test.js
