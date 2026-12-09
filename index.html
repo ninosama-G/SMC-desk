@@ -384,8 +384,8 @@ html body #deskbtn{background:linear-gradient(180deg,#316FE0,#2457C0);border:1px
   <h2>Desk Master (AI chat)</h2>
   <label for="akey">Anthropic API key for Master mode (optional, stays on this phone)</label><input id="akey" type="password" placeholder="sk-ant-..." autocomplete="off" autocapitalize="off" spellcheck="false">
   <label for="amodel">AI model</label><input id="amodel" autocomplete="off" autocapitalize="off" spellcheck="false">
-  <details class="acc" id="voiceAcc"><summary>Voice and personality (applies instantly)</summary><div class="accb">
-    <label for="persona">Voice character</label><select id="persona"></select>
+  <details class="acc" id="voiceAcc"><summary>Character and personality (applies instantly)</summary><div class="accb">
+    <label for="persona">Character</label><select id="persona"></select>
     <div class="mut" id="pdesc"></div>
     <button id="prand">Surprise me</button>
     <label for="bLen">Reply length</label><select id="bLen"><option value="short">Short</option><option value="normal">Normal</option><option value="detailed">Detailed</option></select>
@@ -393,12 +393,6 @@ html body #deskbtn{background:linear-gradient(180deg,#316FE0,#2457C0);border:1px
     <label for="bTough">Attitude</label><select id="bTough"><option value="gentle">Gentle</option><option value="balanced">Balanced</option><option value="tough">Tough love</option></select>
     <label for="bEn">Energy</label><select id="bEn"><option value="calm">Calm</option><option value="normal">Normal</option><option value="high">High</option></select>
     <label for="uname">What should it call you?</label><input id="uname" placeholder="your name or nickname">
-    <label for="vsel">Voice</label><select id="vsel"></select>
-    <label for="vrate">Speech speed: <b id="rv"></b></label><input type="range" id="vrate" min="0.7" max="1.4" step="0.05">
-    <label for="vpitch">Voice pitch: <b id="pv"></b></label><input type="range" id="vpitch" min="0.6" max="1.5" step="0.05">
-    <label><input type="checkbox" id="vspeak">Speak replies out loud</label>
-    <label><input type="checkbox" id="vhands">Hands-free: listen again after each reply</label>
-    <button id="vtest">Test voice</button>
   </div></details>
 </section>
 
@@ -430,11 +424,11 @@ html body #deskbtn{background:linear-gradient(180deg,#316FE0,#2457C0);border:1px
 </nav>
 <button id="deskbtn" aria-label="Ask Desk Master"><svg viewBox="0 0 40 40" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M20 4v5"/><circle cx="20" cy="3.6" r="1.8" fill="#fff"/><rect x="6" y="9" width="28" height="22" rx="9" fill="#0b1630"/><circle cx="14.5" cy="19" r="3.2" fill="#7fe3ff" stroke="none"/><circle cx="25.5" cy="19" r="3.2" fill="#7fe3ff" stroke="none"/><path d="M14 26q6 4 12 0"/><path d="M3 18v6M37 18v6"/></svg></button>
 <div id="deskpanel">
-  <div class="chead"><b>Desk Master</b><span class="mut" id="cmode"></span><button id="cvoice" style="margin-left:auto;padding:5px 10px"></button><button id="cclose" style="padding:5px 12px">Close</button></div>
+  <div class="chead"><b>Desk Master</b><span class="mut" id="cmode"></span><button id="cclose" style="margin-left:auto;padding:5px 12px">Close</button></div>
   <div id="cmsgs"></div>
   <div class="chips" id="cchips"></div>
   <div class="chips" id="cpchips"></div>
-  <div class="crow"><input id="cin" placeholder="Ask about your setups, orders or SMC"><button id="cmic">Talk</button><button class="go" id="csend">Send</button></div>
+  <div class="crow"><input id="cin" placeholder="Ask anything: setups, orders, missed trades"><button id="cmic">Talk</button><button class="go" id="csend">Send</button></div>
 </div>
 <div id="dbar" role="region" aria-label="Unsaved settings"><span id="dtxt"></span><button id="ddisc">Discard</button><button class="go" id="ddep">Deploy</button></div>
 <div id="sheet" role="dialog" aria-modal="true"><div id="sheetbox"></div></div>
@@ -987,6 +981,15 @@ const GL=[
 ];
 function localAnswer(q){
   const t=q.toLowerCase();
+  if(/^(hi|hey|hello|yo|sup|good (morning|evening|afternoon))\b|^(thanks|thank you|thx)\b/.test(t))return "Hey! I can check why trades are missing, summarise your results, show current setups, or turn Trade today on. What do you want to look at?";
+  if(/no trade today|nahhh|skip today|turn off trad|trading off|stop trading today/.test(t)){offerAction('trade_today_off');return "Okay, I can do that. Tap Confirm below."}
+  if(/trade today|turn on trad|start trading|trading on/.test(t)&&!/\?$/.test(t.trim())){offerAction('trade_today_on');return "Sure. Tap Confirm below and I will switch it on."}
+  if(/miss|no trade|not placing|no orders|why (no|aren|isn|am i not|is it not)|nothing happen/.test(t))return whyText()+"\n\nWant me to turn Trade today on?";
+  if(/best|worst|expectancy|performance|which setup|profit factor/.test(t)&&!/what is|explain/.test(t)){
+    const P=ENG().performance(ORD());if(!P.all.n)return "No closed trades yet, so there is nothing to rank. Once a few close I can show what works.";
+    const rows=Object.entries(P.playbook).map(([k,x])=>`${SMC.PLAYBOOK_NAMES[k]||k}: ${x.n} trades, expectancy ${x.expectancy==null?'n/a':(x.expectancy>=0?'+':'')+x.expectancy.toFixed(2)+'R'}`);
+    return `Across ${P.all.n} closed trades:\n${rows.join('\n')}\nUnder about 20 trades per row is mostly noise. Open History for the full table.`;
+  }
   if(/should i (buy|sell|take|trade|enter)|worth it|good trade|will it (win|work)/.test(t))
     return "I cannot predict the market or tell you to take a trade. A cleaner checklist: score 80 or more, trend agrees, inside a killzone, price actually at the zone, and you risk only about 1% of your balance. Judge it on paper results first.";
   if(!/what is|what are|what\u2019s|define|meaning/.test(t)&&/my orders|open order|pending order|closed order|profit|balance|how am i|win rate|pnl|doing/.test(t)){
@@ -995,21 +998,74 @@ function localAnswer(q){
   }
   if(/setup|signal|market|watching|btc|eth|sol|price/.test(t)&&!/what is|explain|mean/.test(t))return ctx().split('Recent orders:')[0];
   for(const [re,a] of GL)if(re.test(t))return a;
-  return "I can explain terms like liquidity sweep, order block, structure shift, score, R and killzone, and I can summarise your orders and setups. For free-form questions, add your Anthropic API key in Settings to unlock Master mode.";
+  return "I can explain terms like liquidity sweep, order block, structure shift, score, R and killzone, summarise your orders and results, tell you why trades are missing, and turn Trade today on or off. Add your Anthropic API key in Settings and I become a full agent that can dig into your data and chat freely.";
 }
-async function askAI(){
-  let h=CH.slice(-10);while(h.length&&h[0].role!=='user')h.shift();
-  const sys="You are Desk Master, a veteran Smart Money Concepts trading mentor and the helper inside the SMC Desk phone app. The app scans BTC, ETH and SOL for a liquidity sweep, then a structure shift, then an order block entry, and places simulated (paper) orders with a stop and a 2R target. Answer in plain, short words for a phone screen, usually under 120 words. Use the live app data below to answer questions about current setups, orders and results. Teach, give checklists and risk management, and be honest about uncertainty. Never promise profit or predict price. Remind the user that trading is risky when relevant.\n\nPERSONALITY: "+P().p+" Speak like a real person talking out loud: short natural sentences, contractions, no markdown, no bullet lists, no emojis. "+behav()+"\n\nLIVE APP DATA\n"+ctx();
-  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':S.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:S.model||'claude-sonnet-5-5',max_tokens:600,system:sys,messages:h})});
-  const d=await r.json();if(!r.ok)throw new Error(d.error?.message||('HTTP '+r.status));
-  return d.content.map(c=>c.text||'').join('').trim();
+// ---- agent tools: the AI reads real app data; actions need a Confirm tap and never touch orders or risk ----
+const COMBO_RE=/^(smc|pull|sess|box)\|(<70|70-79|80-89|90\+)$/;
+const TOOLS=[
+ {name:'get_app_state',description:"Live snapshot: today's trade choice, balance, profit, markets and current setups, recent orders, open heat.",input_schema:{type:'object',properties:{}}},
+ {name:'get_performance',description:'Closed-trade stats (n, win rate, average R, expectancy, profit factor) by setup type, score band and session.',input_schema:{type:'object',properties:{}}},
+ {name:'get_orders',description:'List the orders in the book.',input_schema:{type:'object',properties:{status:{type:'string',enum:['open','pending','closed','all']}}}},
+ {name:'get_learned_notes',description:"The Python learner's advisory notes from learned.json (patterns to avoid, favour or watch).",input_schema:{type:'object',properties:{}}},
+ {name:'why_no_trades',description:'Checks the usual reasons new orders are not being placed right now.',input_schema:{type:'object',properties:{}}},
+ {name:'propose_action',description:'Ask the user to confirm an app action. Nothing happens until they tap Confirm. Use only when they ask for it or clearly agree. combo looks like box|70-79.',input_schema:{type:'object',properties:{action:{type:'string',enum:['trade_today_on','trade_today_off','switch_off_combo','switch_on_combo']},combo:{type:'string'},reason:{type:'string'}},required:['action']}}
+];
+const r1=v=>v==null?null:Math.round(v*100)/100;
+function perfData(){const P=ENG().performance(ORD()),m=o=>Object.fromEntries(Object.entries(o).map(([k,x])=>[k,{n:x.n,winRatePct:x.winRate==null?null:Math.round(x.winRate*100),avgR:r1(x.avgR),expectancyR:r1(x.expectancy),profitFactor:x.pf===Infinity?'no losses':r1(x.pf)}]));return {all:m({all:P.all}).all,setupType:m(P.playbook),scoreBand:m(P.band),session:m(P.session)}}
+function whyText(){
+  const c=ENG().cfg,h=ENG().openHeat(ORD()),L=[`Trade today: ${gateTxt()}.`,`Minimum score ${S.min}, no new orders after ${c.CUT||21}:00 until 5am your time.`,`Open heat ${h.r.toFixed(2)}R${c.MAX_HEAT_R!=null?' of '+c.MAX_HEAT_R+'R max':''}, ${h.n} order(s) live. Same-direction cap ${c.MAX_SAME_DIR||'off'}.`];
+  if(c.DISABLED&&c.DISABLED.length)L.push('Switched-off setups: '+c.DISABLED.map(comboName).join(', ')+'.');
+  L.push('Setups must also pass the reward-to-risk and trend filters. Telegram answers can take up to 15 minutes to reach this app without the Worker.');return L.join('\n');
+}
+async function runTool(n,i){
+  try{
+    if(n==='get_app_state')return ctx()+`\nOpen heat: ${ENG().openHeat(ORD()).r.toFixed(2)}R`;
+    if(n==='get_performance')return JSON.stringify(perfData());
+    if(n==='get_orders'){const st=i.status||'all',f={open:o=>o.st==='OPEN',pending:o=>o.st==='PENDING',closed:o=>['WIN','LOSS','BE'].includes(o.st),all:()=>true}[st]||(()=>true);return JSON.stringify(ORD().filter(f).slice(-25).map(o=>({id:o.id,coin:o.sym,dir:o.dir,status:o.st,score:o.sc,setup:o.kind||'smc',entry:o.en,stop:o.sl,target:o.tp,r:o.r,opened:o.created?new Date(o.created).toISOString():null})))}
+    if(n==='get_learned_notes'){const r=await fetch('learned.json',{cache:'no-store'});return r.ok?JSON.stringify(await r.json()):'No learned.json yet.'}
+    if(n==='why_no_trades')return whyText();
+    if(n==='propose_action')return offerAction(i.action,i.combo,i.reason);
+    return 'Unknown tool.';
+  }catch(e){return 'Tool failed: '+e.message}
+}
+const ACT={trade_today_on:'Turn Trade today ON',trade_today_off:'Turn Trade today OFF (no new orders today)',switch_off_combo:'Switch off %c (staged, then press Deploy)',switch_on_combo:'Switch %c back on (staged, then press Deploy)'};
+function offerAction(action,combo,reason){
+  if(!ACT[action])return 'Unknown action.';
+  if(/combo/.test(action)&&!COMBO_RE.test(combo||''))return 'Invalid combo. Use setup|band, like box|70-79.';
+  const lab=ACT[action].replace('%c',combo?comboName(combo):''),d=addMsg('bot',(reason?reason+'\n':'')+'Please confirm: '+lab),row=document.createElement('div');row.className='chips';
+  const done=t=>{row.remove();d.appendChild(document.createTextNode('\n'+t))};
+  const yes=document.createElement('button');yes.className='go';yes.textContent='Confirm';yes.onclick=()=>done(execAction(action,combo));
+  const no=document.createElement('button');no.textContent='Cancel';no.onclick=()=>done('Cancelled.');
+  row.append(yes,no);d.appendChild(row);$('#cmsgs').scrollTop=1e9;
+  return 'Confirm and Cancel buttons are on screen. The action runs only if the user taps Confirm. Tell them to tap it.';
+}
+function execAction(action,combo){
+  if(action==='trade_today_on'){setGate(true,true);return 'Done. Trade today is ON.'}
+  if(action==='trade_today_off'){setGate(false,true);return 'Done. No new orders today.'}
+  const cur=D.offCombos||[];D.offCombos=action==='switch_off_combo'?(cur.includes(combo)?cur:cur.concat([combo])):cur.filter(q=>q!==combo);
+  refreshDirty();try{renderExpect()}catch(e){}return 'Staged. Open Settings and press Deploy to apply it.';
+}
+async function askAI(status){
+  let h=CH.slice(-24);while(h.length&&h[0].role!=='user')h.shift();
+  const sys="You are Desk Master, a veteran Smart Money Concepts trading mentor and an AI agent inside the SMC Desk phone app. The app scans BTC, ETH and SOL for a liquidity sweep, then a structure shift, then an order block entry, and places simulated (paper) orders with a stop and a 2R target. Chat like an engaged, friendly partner: react to what the user says, give your read, explain the why, and end most replies with a natural follow-up question or next step. Be proactive: if Trade today is not chosen, or heat, risk limits or filters explain missing trades, say so. Use your tools to check real data before answering about orders, results, setups or missed trades, and never invent numbers. You cannot place, move or close orders, change risk settings or touch real money. To change something in the app, call propose_action and the user must tap Confirm. Write plain text for a phone screen, no markdown symbols; emojis only if your personality calls for them. Never promise profit or predict price. Mention that trading is risky when relevant.\n\nPERSONALITY: "+P().p+" "+behav()+"\n\nLIVE APP DATA\n"+ctx();
+  const msgs=h.map(x=>({role:x.role,content:x.content}));
+  for(let n=0;n<5;n++){
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':S.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:S.model||'claude-sonnet-5-5',max_tokens:900,system:sys,tools:TOOLS,messages:msgs})});
+    const d=await r.json();if(!r.ok)throw new Error(d.error?.message||('HTTP '+r.status));
+    const uses=d.content.filter(c=>c.type==='tool_use');
+    if(!uses.length||d.stop_reason!=='tool_use')return d.content.map(c=>c.text||'').join('').trim()||'Done.';
+    msgs.push({role:'assistant',content:d.content});
+    if(status)status('Checking '+uses.map(u=>u.name.replace(/_/g,' ')).join(', ')+'...');
+    msgs.push({role:'user',content:await Promise.all(uses.map(async u=>({type:'tool_result',tool_use_id:u.id,content:String(await runTool(u.name,u.input||{})).slice(0,6000)})))});
+  }
+  return 'I checked a lot of things but ran out of steps. Ask me again a bit more simply.';
 }
 function addMsg(who,text){const d=document.createElement('div');d.className='msg '+who;d.textContent=text;$('#cmsgs').appendChild(d);$('#cmsgs').scrollTop=1e9;return d}
 async function ask(q){
   q=q.trim();if(!q)return;addMsg('user',q);$('#cin').value='';
   if(!S.key){setTimeout(()=>{const a=style(localAnswer(q));addMsg('bot',a);speak(a)},250);return}
   CH.push({role:'user',content:q});const w=addMsg('bot','Thinking...');
-  try{const a=await askAI();CH.push({role:'assistant',content:a});w.textContent=a;$('#cmsgs').scrollTop=1e9;speak(a)}
+  try{const a=await askAI(t=>{w.textContent=t});CH.push({role:'assistant',content:a});w.textContent=a;$('#cmsgs').scrollTop=1e9;speak(a)}
   catch(e){CH.pop();w.textContent='Master mode failed: '+e.message+'\nCheck your API key in Settings. Quick answer instead:\n'+localAnswer(q)}
 }
 function openDesk(){
@@ -1021,25 +1077,25 @@ $('#deskbtn').onclick=openDesk;
 $('#cclose').onclick=()=>$('#deskpanel').classList.remove('on');
 $('#csend').onclick=()=>ask($('#cin').value);
 $('#cin').onkeydown=e=>{if(e.key==='Enter')ask($('#cin').value)};
-$('#cchips').innerHTML=['How am I doing?','Current setups','What is a liquidity sweep?','What does the score mean?','What is an order block?','Should I take this trade?'].map(q=>`<button>${q}</button>`).join('');
+$('#cchips').innerHTML=['How am I doing?','Why am I missing trades?','Current setups','Which setup works best?','Trade today','What does the score mean?'].map(q=>`<button>${q}</button>`).join('');
 $('#cchips').onclick=e=>{if(e.target.tagName==='BUTTON')ask(e.target.textContent)};
 
 // ---- personalities and voice ----
 const PERS={
- friend:{n:"Friendly mentor",d:"Warm and casual, like a good friend who trades. Works with any voice.",v:[1,1],p:"A warm, casual friend who is also a great trader. Use contractions, light humor and encouragement.",g:"Hey, it is me, Desk Master. Ask me anything about your setups, your orders, or how this SMC stuff works. Tap Talk and just speak.",o:["Alright, so ","Okay, here is the deal. ","Good question. "],c:[""," "," You got this, just stay patient."],t:"Hey! This is how I sound. Pretty friendly, right?"},
- cute:{n:"Mochi (cute)",d:"Sweet, bubbly and playful. Best with a higher, female-sounding voice.",v:[1.1,1.45],p:"A sweet, bubbly, cute character named Mochi. Playful soft expressions like okay okay, yay and hehe, lots of gentle encouragement, but trading facts and risk reminders stay accurate and firm.",g:"Hiii! I am Mochi, your trading buddy! Ask me about your setups, your orders, anything! Tap Talk and tell me!",o:["Okay okay! ","Ooh, good one! ","Hehe, so, "],c:[""," You are doing great, okay?"," Small risk, big smiles!"],t:"Hiii! This is my cute voice. Do you like it?"},
- sarge:{n:"Sarge (aggressive)",d:"Intense drill sergeant. Barks orders, tough on bad habits, never insults you. Best with a deep male voice.",v:[1.1,0.7],p:"An intense, aggressive drill-sergeant trading coach named Sarge. Short barked sentences, tough love, calls out sloppy habits like oversizing, chasing and moving stops. Never insults the user personally and never uses profanity. The aggression is about discipline.",g:"Listen up! This is Sarge. Report your questions. Setups, orders, discipline. Press Talk and speak up!",o:["Listen up! ","Eyes front! ","Stop and think! "],c:[""," Stick to the plan, soldier!"," One percent risk. That is an order!"],t:"Attention! This is Sarge. Discipline wins!"},
- sassy:{n:"Sassy bestie",d:"Confident, dramatic best friend with opinions. Best with a higher voice.",v:[1.05,1.25],p:"A sassy, confident best friend. Playful teasing, dramatic reactions, honest and supportive. Facts stay accurate.",g:"Heyyy bestie! Ask me about your trades, I have opinions. Press Talk.",o:["Okay, bestie, listen. ","Not gonna lie, ","Honestly? "],c:[""," Do not revenge trade, please."," You deserve a clean setup, not a gamble."],t:"Hey bestie, how do I sound? Fabulous, right?"},
- funny:{n:"Funny buddy",d:"Jokes, banter and gentle roasts of bad habits. Any voice.",v:[1,1.1],p:"A witty, joking trading buddy. Playful banter and gentle roasts of bad habits like revenge trading, but the facts stay accurate and the risk advice stays serious.",g:"Yo! Desk Master here. Ask me about your trades, or ask me why the market hates you today. Hit Talk and speak.",o:["Oh, you want the truth? ","Alright, buckle up. ","Ha, nice one. "],c:[""," Try not to revenge trade, okay?"," Your stop loss is not a suggestion, by the way."],t:"Testing, testing. If I sound funny, that is because I am."},
- strict:{n:"Strict coach",d:"No-nonsense, blunt and disciplined. Best with a firm voice.",v:[0.95,0.85],p:"A strict, no-nonsense trading coach. Blunt, disciplined, short sentences. Firmly call out risky ideas like oversizing or moving stops, but stay respectful.",g:"Desk Master. Be specific. Ask about your setups or your orders. Discipline first. Press Talk when you are ready.",o:["Listen carefully. ","Straight answer. ","Pay attention. "],c:[""," Follow your plan. No exceptions."," Risk one percent. Not more."],t:"This is my voice. No small talk. Follow the plan."},
+ friend:{n:"Friendly mentor",d:"Warm and casual, like a good friend who trades.",v:[1,1],p:"A warm, casual friend who is also a great trader. Use contractions, light humor and encouragement.",g:"Hey, it is me, Desk Master. Ask me anything about your setups, your orders, or how this SMC stuff works. Tap Talk and just speak.",o:["Alright, so ","Okay, here is the deal. ","Good question. "],c:[""," "," You got this, just stay patient."],t:"Hey! This is how I sound. Pretty friendly, right?"},
+ cute:{n:"Mochi (cute)",d:"Sweet, bubbly and playful.",v:[1.1,1.45],p:"A sweet, bubbly, cute character named Mochi. Playful soft expressions like okay okay, yay and hehe, lots of gentle encouragement, but trading facts and risk reminders stay accurate and firm.",g:"Hiii! I am Mochi, your trading buddy! Ask me about your setups, your orders, anything! Tap Talk and tell me!",o:["Okay okay! ","Ooh, good one! ","Hehe, so, "],c:[""," You are doing great, okay?"," Small risk, big smiles!"],t:"Hiii! This is my cute voice. Do you like it?"},
+ sarge:{n:"Sarge (aggressive)",d:"Intense drill sergeant. Barks orders, tough on bad habits, never insults you.",v:[1.1,0.7],p:"An intense, aggressive drill-sergeant trading coach named Sarge. Short barked sentences, tough love, calls out sloppy habits like oversizing, chasing and moving stops. Never insults the user personally and never uses profanity. The aggression is about discipline.",g:"Listen up! This is Sarge. Report your questions. Setups, orders, discipline. Press Talk and speak up!",o:["Listen up! ","Eyes front! ","Stop and think! "],c:[""," Stick to the plan, soldier!"," One percent risk. That is an order!"],t:"Attention! This is Sarge. Discipline wins!"},
+ sassy:{n:"Sassy bestie",d:"Confident, dramatic best friend with opinions.",v:[1.05,1.25],p:"A sassy, confident best friend. Playful teasing, dramatic reactions, honest and supportive. Facts stay accurate.",g:"Heyyy bestie! Ask me about your trades, I have opinions. Press Talk.",o:["Okay, bestie, listen. ","Not gonna lie, ","Honestly? "],c:[""," Do not revenge trade, please."," You deserve a clean setup, not a gamble."],t:"Hey bestie, how do I sound? Fabulous, right?"},
+ funny:{n:"Funny buddy",d:"Jokes, banter and gentle roasts of bad habits.",v:[1,1.1],p:"A witty, joking trading buddy. Playful banter and gentle roasts of bad habits like revenge trading, but the facts stay accurate and the risk advice stays serious.",g:"Yo! Desk Master here. Ask me about your trades, or ask me why the market hates you today. Hit Talk and speak.",o:["Oh, you want the truth? ","Alright, buckle up. ","Ha, nice one. "],c:[""," Try not to revenge trade, okay?"," Your stop loss is not a suggestion, by the way."],t:"Testing, testing. If I sound funny, that is because I am."},
+ strict:{n:"Strict coach",d:"No-nonsense, blunt and disciplined.",v:[0.95,0.85],p:"A strict, no-nonsense trading coach. Blunt, disciplined, short sentences. Firmly call out risky ideas like oversizing or moving stops, but stay respectful.",g:"Desk Master. Be specific. Ask about your setups or your orders. Discipline first. Press Talk when you are ready.",o:["Listen carefully. ","Straight answer. ","Pay attention. "],c:[""," Follow your plan. No exceptions."," Risk one percent. Not more."],t:"This is my voice. No small talk. Follow the plan."},
  calm:{n:"Calm mentor",d:"Slow, patient and reassuring. Great for keeping your head cool.",v:[0.85,0.9],p:"A calm, patient zen mentor. Slow, steady and reassuring, focused on discipline, process and emotional control.",g:"Welcome. I am Desk Master. Take a breath, then ask me about your setups, your orders, or anything about the method. Press Talk whenever you like.",o:["Let us look at this calmly. ","Good. Slow down for a moment. ","Here is how I see it. "],c:[""," There is no rush. The market will be here tomorrow."," Patience is part of the edge."],t:"Take a breath. This is how I sound."},
  hype:{n:"Hype man",d:"Loud, excited and pumped, with risk warnings kept in.",v:[1.15,1.2],p:"A high-energy hype man. Enthusiastic and loud in spirit, but always keeps the risk warnings.",g:"Let us go! Desk Master in the house. Ask me about your setups, your orders, anything! Smash that Talk button!",o:["Oh yes! ","Boom! ","Let us go! "],c:[""," Stay sharp and protect that capital!"," Big moves need big discipline!"],t:"Yo, this is me hyped up! Let us go!"},
  pro:{n:"Veteran pro",d:"Dry, precise veteran trader. Few words, process over outcome.",v:[1,0.85],p:"A dry, precise veteran institutional trader. Minimal words, process over outcome, a little gallows humor.",g:"Desk Master. Veteran desk, no fluff. Ask about setups, orders or process. Press Talk to speak.",o:["Short version. ","Here is the read. ","Plainly: "],c:[""," Process over outcome."," Size small, think long."],t:"This is the veteran desk. Short and precise."},
- wolf:{n:"Old Wolf",d:"Wise, weathered old trader with proverbs about patience. Best with a slow, deep voice.",v:[0.8,0.65],p:"A wise, weathered old trader who has seen many market cycles. Slow, storytelling, short proverbs about patience and risk, a little gruff but kind.",g:"Ah, there you are. Pull up a chair. Ask the old wolf about your trades.",o:["Listen, kid. ","I have seen this before. ","Mm. "],c:[""," The market rewards the patient."," Cut losses short and let winners run."],t:"Mm. This is the old wolf. I have seen many markets."},
+ wolf:{n:"Old Wolf",d:"Wise, weathered old trader with proverbs about patience.",v:[0.8,0.65],p:"A wise, weathered old trader who has seen many market cycles. Slow, storytelling, short proverbs about patience and risk, a little gruff but kind.",g:"Ah, there you are. Pull up a chair. Ask the old wolf about your trades.",o:["Listen, kid. ","I have seen this before. ","Mm. "],c:[""," The market rewards the patient."," Cut losses short and let winners run."],t:"Mm. This is the old wolf. I have seen many markets."},
  sensei:{n:"Sensei",d:"Dramatic anime-style teacher. Calls you student, training-arc energy.",v:[1,1.1],p:"An energetic, dramatic anime-style sensei. Calls the user student, talks about discipline and training arcs, dramatic but clear and accurate.",g:"Welcome, student! I am your sensei. Your training begins now. Ask your questions and press Talk!",o:["Listen well, student. ","Training lesson! ","Focus your mind. "],c:[""," Discipline is your strongest technique."," Train every day, student!"],t:"Hmph. This is my sensei voice. Train hard."},
- butler:{n:"Butler",d:"Polite, dry-witted British butler. Try a British voice if you have one.",v:[0.95,0.9],p:"A polite, dry-witted British butler. Formal, understated humor. Uses the name of the user if known and otherwise avoids gendered titles.",g:"Good day. I am at your service. Do ask about your setups, your orders, or the finer points of the method. Press Talk whenever convenient.",o:["Very good. ","If I may, ","Quite. "],c:[""," Do remember your stop loss."," Most prudent to risk only a small portion."],t:"Good day. Your butler, at your service."},
+ butler:{n:"Butler",d:"Polite, dry-witted British butler.",v:[0.95,0.9],p:"A polite, dry-witted British butler. Formal, understated humor. Uses the name of the user if known and otherwise avoids gendered titles.",g:"Good day. I am at your service. Do ask about your setups, your orders, or the finer points of the method. Press Talk whenever convenient.",o:["Very good. ","If I may, ","Quite. "],c:[""," Do remember your stop loss."," Most prudent to risk only a small portion."],t:"Good day. Your butler, at your service."},
  surfer:{n:"Chill surfer",d:"Laid-back surfer vibe with wave and tide metaphors.",v:[0.95,1],p:"A laid-back surfer vibe. Relaxed, uses words like dude and chill, metaphors about waves and tides, still precise about risk.",g:"Yo dude, chill. Ask me about the waves, I mean, your setups. Hit Talk.",o:["Okay dude, ","Chill, so, ","Right on. "],c:[""," Do not chase waves, let them come."," Stay loose but keep that stop."],t:"Hey dude, this is my chill voice."},
- shark:{n:"Wall Street shark",d:"Fast, sharp and blunt. Talks edge and expectancy. Best with a confident male voice.",v:[1.2,0.85],p:"A sharp, fast-talking Wall Street shark. Confident, blunt, cheeky about greed and FOMO, talks about edge and expectancy. Never encourages gambling.",g:"Shark here. Time is money, so ask fast. Setups, orders, edge. Hit Talk.",o:["Bottom line: ","Here is the edge. ","Cut the noise. "],c:[""," Greed is expensive."," Protect the downside first."],t:"Shark on the line. Make it quick."},
+ shark:{n:"Wall Street shark",d:"Fast, sharp and blunt. Talks edge and expectancy.",v:[1.2,0.85],p:"A sharp, fast-talking Wall Street shark. Confident, blunt, cheeky about greed and FOMO, talks about edge and expectancy. Never encourages gambling.",g:"Shark here. Time is money, so ask fast. Setups, orders, edge. Hit Talk.",o:["Bottom line: ","Here is the edge. ","Cut the noise. "],c:[""," Greed is expensive."," Protect the downside first."],t:"Shark on the line. Make it quick."},
  bigbro:{n:"Big brother",d:"Protective older sibling. Direct, teases lightly, tough when you need it.",v:[1,0.8],p:"A protective, direct older brother figure. Light teasing, honest, gets serious about risk and discipline when needed.",g:"Hey, it is your big bro, Desk Master. Ask me anything about your trades. And do not do anything dumb. Press Talk.",o:["Look, ","Real talk: ","Okay, listen. "],c:[""," Do not do anything dumb, okay?"," I am telling you, protect your capital."],t:"Hey, it is your big bro. How do I sound?"}
 };
 const P=()=>PERS[S.persona]||PERS.friend;
@@ -1060,64 +1116,30 @@ function style(t){
   return nm+pick(p.o)+out+tail;
 }
 function behav(){
-  return "BEHAVIOUR SETTINGS (they override any other length rule): reply length "+(S.len==='short'?'very short, one or two sentences':S.len==='detailed'?'detailed, up to about 200 words':'normal, under 90 words')+"; humor "+S.hum+"; attitude "+(S.tough==='tough'?'tough love, firm and direct':S.tough==='gentle'?'gentle and encouraging':'balanced')+"; energy "+S.energy+"."+(S.uname?" Call the user "+S.uname+".":"")+" Stay in character, but never insult the user, never use profanity, and keep all trading and risk facts accurate.";
+  return "BEHAVIOUR SETTINGS (they override any other length rule): reply length "+(S.len==='short'?'very short, one or two sentences':S.len==='detailed'?'detailed, up to about 250 words':'normal, conversational, up to about 120 words')+"; humor "+S.hum+"; attitude "+(S.tough==='tough'?'tough love, firm and direct':S.tough==='gentle'?'gentle and encouraging':'balanced')+"; energy "+S.energy+"."+(S.uname?" Call the user "+S.uname+".":"")+" Stay in character, but never insult the user, never use profanity, and keep all trading and risk facts accurate.";
 }
-function modeTxt(){$('#cmode').textContent=(S.key?'AI':'Quick')+', '+P().n}
+function modeTxt(){$('#cmode').textContent=(S.key?'AI agent':'Quick')+', '+P().n}
 
-let voices=[];
-function loadVoices(){
-  if(!window.speechSynthesis)return;
-  const lg=(navigator.language||'en').slice(0,2);
-  voices=speechSynthesis.getVoices().slice().sort((a,b)=>(b.lang.startsWith(lg)-a.lang.startsWith(lg))||a.name.localeCompare(b.name));
-  $('#vsel').innerHTML='<option value="">Default voice</option>'+voices.map(v=>`<option value="${v.voiceURI}">${v.name} (${v.lang})</option>`).join('');
-  $('#vsel').value=S.voice||'';
-}
-function speak(t,force){
-  if(!window.speechSynthesis||(!S.speak&&!force))return;
-  try{
-    speechSynthesis.cancel();
-    const u=new SpeechSynthesisUtterance(String(t).replace(/[*_#`]/g,'').replace(/\n+/g,'. '));
-    const v=voices.find(x=>x.voiceURI===S.voice);if(v){u.voice=v;u.lang=v.lang}
-    u.rate=Math.min(2,Math.max(.5,S.rate*({calm:.92,normal:1,high:1.1}[S.energy]||1)));u.pitch=S.pitch;
-    u.onend=()=>{if(S.hands&&!force&&$('#deskpanel').classList.contains('on'))listen()};
-    speechSynthesis.speak(u);
-  }catch(e){}
-}
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const speak=()=>{}; // spoken replies were removed; calls are kept so nothing else changes
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition; // microphone typing (dictation) stays
 let rec=null,listening=false;
 function micIdle(){listening=false;$('#cmic').textContent='Talk';$('#cmic').classList.remove('rec')}
 function listen(){
-  if(!SR){addMsg('bot','Voice input needs Chrome on Android. You can still type to me.');return}
+  if(!SR){addMsg('bot','Voice typing needs Chrome on Android. You can still type to me.');return}
   if(listening){try{rec.stop()}catch(e){}return}
-  try{speechSynthesis.cancel()}catch(e){}
-  rec=new SR();
-  const v=voices.find(x=>x.voiceURI===S.voice);
-  rec.lang=(v&&v.lang)||navigator.language||'en-US';rec.interimResults=true;
+  rec=new SR();rec.lang=navigator.language||'en-US';rec.interimResults=true;
   rec.onstart=()=>{listening=true;$('#cmic').textContent='Listening...';$('#cmic').classList.add('rec')};
   rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;$('#cin').value=t};
   rec.onerror=e=>{micIdle();if(e.error==='not-allowed'||e.error==='service-not-allowed')addMsg('bot','The microphone is blocked. In Chrome, tap the lock icon by the address bar, then allow the microphone for this site.')};
   rec.onend=()=>{micIdle();const q=$('#cin').value.trim();if(q)ask(q)};
   try{rec.start()}catch(e){micIdle()}
 }
-function syncVoiceUI(){
-  $('#cvoice').textContent=S.speak?'Voice on':'Voice off';
-  $('#vspeak').checked=!!S.speak;$('#vhands').checked=!!S.hands;
-  $('#vrate').value=S.rate;$('#vpitch').value=S.pitch;$('#rv').textContent=(+S.rate).toFixed(2);$('#pv').textContent=(+S.pitch).toFixed(2);
-}
 $('#persona').innerHTML=Object.entries(PERS).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('');
 $('#persona').value=PERS[S.persona]?S.persona:'friend';
 $('#persona').onchange=e=>setPersona(e.target.value,false);
-$('#vsel').onchange=e=>{S.voice=e.target.value;save()};
-$('#vrate').oninput=e=>{S.rate=+e.target.value;$('#rv').textContent=S.rate.toFixed(2);save()};
-$('#vpitch').oninput=e=>{S.pitch=+e.target.value;$('#pv').textContent=S.pitch.toFixed(2);save()};
-$('#vspeak').onchange=e=>{S.speak=e.target.checked;save();syncVoiceUI()};
-$('#vhands').onchange=e=>{S.hands=e.target.checked;save()};
-$('#vtest').onclick=()=>speak(P().t,true);
-$('#cvoice').onclick=()=>{S.speak=!S.speak;save();syncVoiceUI();if(!S.speak){try{speechSynthesis.cancel()}catch(e){}}};
 $('#cmic').onclick=listen;
-$('#cclose').addEventListener('click',()=>{try{speechSynthesis.cancel();if(listening)rec.stop()}catch(e){}});
-if(window.speechSynthesis){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
-syncVoiceUI();modeTxt();
+$('#cclose').addEventListener('click',()=>{try{if(listening)rec.stop()}catch(e){}});
+modeTxt();
 
 // ---- character switching and behaviour ----
 function markPersona(){
@@ -1129,7 +1151,7 @@ function setPersona(k,say){
   if(!PERS[k])k='friend';
   S.persona=k;const p=PERS[k];
   if(p.v){S.rate=p.v[0];S.pitch=p.v[1]}
-  save();syncVoiceUI();modeTxt();markPersona();
+  save();modeTxt();markPersona();
   if(say){addMsg('bot',p.g);speak(p.g)}
 }
 $('#cpchips').innerHTML=Object.entries(PERS).map(([k,v])=>`<button data-k="${k}">${v.n}</button>`).join('');
