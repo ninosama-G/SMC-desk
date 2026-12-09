@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#04070d">
+<meta name="theme-color" content="#05080F">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -9,7 +9,7 @@
 <title>SMC Desk</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0f1a22;--panel:#172733;--line:#2a4455;--tx:#e6eef3;--mut:#8fa6b4;--long:#3ecf9a;--short:#ff6b6b;--amb:#f2b84b}
+:root{--bg:#0f1a22;--panel:#172733;--line:#2a4455;--tx:#e6eef3;--mut:#8fa6b4;--long:#20C997;--short:#F05B68;--amb:#f2b84b}
 *{box-sizing:border-box}
 body{margin:0 auto;max-width:640px;padding:12px 12px 40px;background:var(--bg);color:var(--tx);font:15px/1.45 Sora,system-ui,sans-serif}
 button,select,input{font:inherit;color:var(--tx);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
@@ -240,6 +240,58 @@ body.dirty #deskbtn{bottom:calc(168px + env(safe-area-inset-bottom))}
 @media (prefers-reduced-motion:reduce){html body #deskbtn{animation:none}}
 .tonerow{display:flex;gap:8px;align-items:center;margin-top:8px}.tonerow b{width:38px}.tonerow select{flex:1}
 #lrn{font-size:13px;line-height:1.5}
+/* ===== SIGNATURE x UNDERSTATED LUXURY: obsidian, sapphire, platinum (visual theme only; no markup or script logic changes) ===== */
+:root{--bg:#05080F;--panel:#101827;--navy:#0B1424;--line:rgba(220,227,239,.11);--tx:#DCE3EF;--mut:#8793A7;--long:#20C997;--short:#F05B68;--amb:#397BEE;
+ --sap:#397BEE;--sap2:#1677FF;--plat:#DCE3EF;--plat2:#8793A7;--sapT:#8FB5F6;--glass:rgba(16,24,39,.74);--glassHi:rgba(255,255,255,.06);
+ --serif:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+html{background:#05080F}
+body{letter-spacing:0;overflow-x:clip}
+body::before{background:radial-gradient(90% 40% at 100% -10%,rgba(57,123,238,.14),transparent 65%),radial-gradient(80% 40% at 0% 110%,rgba(22,119,255,.08),transparent 65%),linear-gradient(180deg,#070C16,#05080F 55%)}
+canvas,svg,img{max-width:100%}
+/* type: platinum headings, muted silver detail, strong tabular numbers */
+h2,.sh{font-family:var(--sans);font-size:15px;font-weight:600;letter-spacing:.005em;color:var(--plat)}
+.phead h1,.sht{font-family:var(--sans);font-weight:600;letter-spacing:-.01em;color:#EEF2F8}
+.top .brand{font-family:var(--sans);font-size:18px;font-weight:650;letter-spacing:.03em;white-space:nowrap;background:none;-webkit-text-fill-color:currentColor;color:var(--plat)}
+.big{font-weight:600;letter-spacing:-.03em;color:#F3F6FB}
+.grid b{font-weight:600;color:var(--plat)}
+.grid small,.dh,.bg .h{color:var(--mut);letter-spacing:.08em}
+/* surfaces: restrained glass, hairline platinum border, soft depth */
+.card{border-radius:18px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,0) 40%),var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 10px 28px rgba(0,0,0,.38)}
+.card::before{display:none}
+.top{background:linear-gradient(180deg,rgba(5,8,15,.92),rgba(5,8,15,.6) 70%,rgba(5,8,15,0))}
+canvas#cv{height:clamp(340px,52vh,460px);border-radius:14px;background:rgba(5,8,15,.72);border:1px solid var(--line);box-shadow:none}
+/* controls */
+button,select{min-height:40px;border-radius:12px;border:1px solid rgba(220,227,239,.14);background:rgba(255,255,255,.04);color:var(--plat);box-shadow:none;transition:background .18s,border-color .18s,transform .12s}
+button:hover{border-color:rgba(220,227,239,.30);background:rgba(255,255,255,.07);filter:none}
+button:active{transform:scale(.98);box-shadow:none}
+button:focus-visible,select:focus-visible{outline:2px solid var(--sapT);outline-offset:2px}
+.chips button,.qk button,#pbs button{min-height:44px}
+input{border-radius:12px;border:1px solid rgba(220,227,239,.13);background:rgba(5,8,15,.6);box-shadow:none}
+input:focus,select:focus{border-color:rgba(57,123,238,.85);box-shadow:0 0 0 3px rgba(57,123,238,.22);outline:0}
+button.go,.chips button.on,.qk button.on,.seg.on,.zbtns button.on{color:#fff;border-color:rgba(143,181,246,.5);background:linear-gradient(180deg,#316FE0,#2A66D8);box-shadow:0 4px 14px rgba(57,123,238,.30);text-shadow:none}
+button.danger{color:#fff;border-color:rgba(255,160,168,.4);background:linear-gradient(180deg,#F26D79,#E04A58);box-shadow:0 4px 14px rgba(240,91,104,.25);text-shadow:none}
+.profiles button.on{border-color:rgba(57,123,238,.7);background:rgba(57,123,238,.14);box-shadow:none}.profiles button.on b{color:var(--sapT)}
+input[type=range]{accent-color:#397BEE}
+.pill{box-shadow:none;border-radius:999px}.LONG{background:var(--long);color:#03251C}.SHORT{background:var(--short);color:#2E070C}
+.st,.livetag .amb,.amb{color:var(--sapT)}.cd.today{outline-color:var(--sap)}
+.ord,.drow{border-top-color:rgba(220,227,239,.08)}.chip,.seg,.cd,details.acc{background:rgba(255,255,255,.025)}
+/* floating navigation: flat platinum icons, sapphire active indicator, 54px touch targets */
+#nav{border-radius:26px;padding:6px;border:1px solid rgba(220,227,239,.14);background:rgba(11,20,36,.80);-webkit-backdrop-filter:blur(20px) saturate(140%);backdrop-filter:blur(20px) saturate(140%);box-shadow:0 14px 36px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.06)}
+#nav button{min-height:54px;border-radius:20px;color:var(--plat2);gap:3px;font-size:10.5px;letter-spacing:.04em}
+#nav button svg{width:26px;height:26px;padding:0;border-radius:0;background:none;box-shadow:none;stroke:currentColor;stroke-width:1.7;transform:none}
+#nav button.on{color:var(--plat)}
+#nav button.on::before{inset:0 6px;border-radius:18px;background:rgba(57,123,238,.14);border:1px solid rgba(57,123,238,.40)}
+#nav button.on svg{stroke:var(--sapT);background:none;box-shadow:none;transform:none}
+#nav .nb{background:var(--short);color:#fff;box-shadow:none}
+#nav button.dirty::after{background:var(--sap);box-shadow:0 0 0 3px rgba(57,123,238,.25)}
+/* overlays and feedback */
+#dbar{border-color:rgba(57,123,238,.5);background:rgba(11,20,36,.92);box-shadow:0 14px 32px rgba(0,0,0,.55)}
+#sheetbox,#deskpanel{background:rgba(11,20,36,.95);border-color:var(--line);box-shadow:0 -12px 40px rgba(0,0,0,.55)}
+#toast{background:var(--long);color:#03251C;border:0;box-shadow:0 10px 26px rgba(0,0,0,.5)}
+.msg.user{background:linear-gradient(180deg,#316FE0,#2A66D8);color:#fff}.msg.bot{background:rgba(255,255,255,.04);border-color:var(--line)}
+html body #deskbtn{background:linear-gradient(180deg,#316FE0,#2457C0);border:1px solid rgba(220,227,239,.40);box-shadow:0 8px 22px rgba(0,0,0,.5),0 0 0 4px rgba(57,123,238,.14);animation:none}
+@media (max-width:340px){.top{flex-wrap:wrap;row-gap:4px}.top .brand{font-size:16px}}
+.page.on{animation:pgin .22s ease-out}@keyframes pgin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 </style></head><body>
 <div class="top"><b class="brand">SMC Desk</b><span class="mut" id="upd">Connecting...</span><span style="margin-left:auto"></span><select id="tf"><option>5m</option><option>15m</option><option>1h</option></select><button class="go" id="start">Alerts</button></div>
 <div class="page on" id="pg-home">
@@ -524,14 +576,14 @@ function spark(v){
   if(v.length<2)return '';
   const mx=Math.max(...v),mn=Math.min(...v),r=mx-mn||1;
   const pts=v.map((y,i)=>`${(i/(v.length-1)*100).toFixed(1)},${(29-(y-mn)/r*28).toFixed(1)}`).join(' ');
-  return `<svg viewBox="0 0 100 30" preserveAspectRatio="none" style="width:100%;height:46px;margin-top:8px"><polyline points="${pts}" fill="none" stroke="${v.at(-1)>=0?'#3ecf9a':'#ff6b6b'}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
+  return `<svg viewBox="0 0 100 30" preserveAspectRatio="none" style="width:100%;height:46px;margin-top:8px"><polyline points="${pts}" fill="none" stroke="${v.at(-1)>=0?'#20C997':'#F05B68'}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
 }
 const pad2=n=>String(n).padStart(2,'0');
 function dkey(ms){const o=tzp(ms-5*3600e3);return o.year+'-'+o.month+'-'+o.day}
 function dayMap(list){const m={};list.forEach(o=>{if(o.st!=='WIN'&&o.st!=='LOSS')return;const k=dkey(o.closeT||o.created),d=m[k]||(m[k]={k,n:0,w:0,l:0,net:0});d.n++;if(o.st==='WIN')d.w++;else d.l++;d.net+=o.r*o.risk});return m}
 const short$=v=>(v<0?'-':'+')+curSym()+(Math.abs(v)>=100?Math.round(Math.abs(v)).toLocaleString(S.cur==='INR'?'en-IN':'en-US'):Math.abs(v).toFixed(1));
 function wcol(x,label){
-  const wr=x?x.w/x.n:0,filled=x&&x.w>0?Math.max(1,Math.round(wr*10)):0,c=wr>=.6?'#3ecf9a':wr>=.4?'#f2b84b':'#ff6b6b';
+  const wr=x?x.w/x.n:0,filled=x&&x.w>0?Math.max(1,Math.round(wr*10)):0,c=wr>=.6?'#20C997':wr>=.4?'#f2b84b':'#F05B68';
   let b='';for(let i=0;i<10;i++)b+=`<i class="blk${i<filled?' on':''}"></i>`;
   return `<div class="wc" style="--c:${c}"><div class="wb">${b}</div><span style="color:${x?c:'var(--mut)'}">${x?Math.round(wr*100)+'%':'-'}</span><span>${label}</span></div>`;
 }
@@ -710,7 +762,7 @@ function drawChart(){
   {const p=(hi-lo)*.05||1;lo-=p;hi+=p}
   const padR=50,pt=14,pb=18,pw=W-padR,ph=Hh-pt-pb,y=v=>pt+(hi-v)/((hi-lo)||1)*ph,cw=pw/c.length;
   CG={W,Hh,pw,pt,ph,cw,lo,hi,c,fr,sym};
-  const lc=c[c.length-1],lcol=lc.c>=lc.o?'#3ecf9a':'#ff6b6b';
+  const lc=c[c.length-1],lcol=lc.c>=lc.o?'#20C997':'#F05B68';
   g.font='10px Sora,system-ui,sans-serif';g.textBaseline='middle';g.textAlign='left';
   // grid and price scale (labels skip spots where an order or level label already sits)
   const taken=lines.map(l=>y(l.v));if(act)for(const v of [act.en,act.sl,act.tp])taken.push(y(v));taken.push(y(lc.c));
@@ -733,24 +785,24 @@ function drawChart(){
     g.fillStyle=b.dash?'rgba(62,207,154,.10)':'rgba(62,207,154,.20)';g.fillRect(xa,Math.min(yE,yT),wd,Math.abs(yT-yE));
     g.fillStyle=b.dash?'rgba(255,107,107,.10)':'rgba(255,107,107,.20)';g.fillRect(xa,Math.min(yE,yS),wd,Math.abs(yS-yE));
     g.setLineDash(b.dash?[4,3]:[]);g.lineWidth=1;
-    g.strokeStyle='#3ecf9a';g.strokeRect(xa+.5,Math.min(yE,yT)+.5,wd,Math.abs(yT-yE));
-    g.strokeStyle='#ff6b6b';g.strokeRect(xa+.5,Math.min(yE,yS)+.5,wd,Math.abs(yS-yE));
+    g.strokeStyle='#20C997';g.strokeRect(xa+.5,Math.min(yE,yT)+.5,wd,Math.abs(yT-yE));
+    g.strokeStyle='#F05B68';g.strokeRect(xa+.5,Math.min(yE,yS)+.5,wd,Math.abs(yS-yE));
     g.strokeStyle='#f2b84b';g.beginPath();g.moveTo(xa,yE);g.lineTo(xa+wd,yE);g.stroke();g.setLineDash([]);
     b._x=xa;b._w=wd;b._yE=yE;b._yT=yT;b._yS=yS;
   }
-  c.forEach((q,i)=>{const up=q.c>=q.o,col=up?'#3ecf9a':'#ff6b6b',cxp=i*cw+cw/2;g.strokeStyle=col;g.fillStyle=col;g.beginPath();g.moveTo(cxp,y(q.h));g.lineTo(cxp,y(q.l));g.stroke();const t=y(Math.max(q.o,q.c)),bb=y(Math.min(q.o,q.c));g.fillRect(i*cw+cw*.18,t,Math.max(1,cw*.64),Math.max(1,bb-t))});
+  c.forEach((q,i)=>{const up=q.c>=q.o,col=up?'#20C997':'#F05B68',cxp=i*cw+cw/2;g.strokeStyle=col;g.fillStyle=col;g.beginPath();g.moveTo(cxp,y(q.h));g.lineTo(cxp,y(q.l));g.stroke();const t=y(Math.max(q.o,q.c)),bb=y(Math.min(q.o,q.c));g.fillRect(i*cw+cw*.18,t,Math.max(1,cw*.64),Math.max(1,bb-t))});
   for(const b of boxes){ // labels over the candles; short versions when the box is narrow, nothing if it does not fit
     const vx=Math.max(b._x,-fr*cw),tx=vx+4,room=b._x+b._w-vx-8,usd2=b.risk&&(b.st==='PENDING'||b.st==='OPEN')?` (+${(b.risk*b.rr).toFixed(2)})`:'';
     const fit=(...opts)=>opts.find(t=>t&&g.measureText(t).width<=room)||'';
     const put=(txt,col,yy)=>{if(txt){g.fillStyle=col;g.fillText(txt,tx,yy)}};
-    put(fit(`Target +${b.rr.toFixed(1)}R${usd2}`,`Target +${b.rr.toFixed(1)}R`,`+${b.rr.toFixed(1)}R`),'#3ecf9a',b._yT+(b._yT<b._yE?9:-9));
-    put(fit('Stop -1R','-1R'),'#ff6b6b',b._yS+(b._yS<b._yE?9:-9));
+    put(fit(`Target +${b.rr.toFixed(1)}R${usd2}`,`Target +${b.rr.toFixed(1)}R`,`+${b.rr.toFixed(1)}R`),'#20C997',b._yT+(b._yT<b._yE?9:-9));
+    put(fit('Stop -1R','-1R'),'#F05B68',b._yS+(b._yS<b._yE?9:-9));
     put(fit(`${b.dir} ${b.tf} · ${b.lab}`,`${b.dir} · ${b.lab}`,b.lab,b.dir),'#f2b84b',b._yE+(b._yS>b._yE?-8:8));
     if(b.fill>=0){g.fillStyle='#f2b84b';g.beginPath();g.arc(b.fill*cw+cw/2,y(b.en),3,0,7);g.fill()}
   }
   g.restore();
   for(const l of lines){if(l.v<lo||l.v>hi)continue;g.strokeStyle=l.col;g.setLineDash(l.dash);g.beginPath();g.moveTo(0,y(l.v));g.lineTo(pw,y(l.v));g.stroke();g.setLineDash([]);g.fillStyle=l.col;g.fillText(l.t,pw+4,y(l.v)-5);g.fillText(fx(l.v),pw+4,y(l.v)+6)}
-  if(act)for(const [v,t,col] of [[act.en,'Entry','#f2b84b'],[act.sl,'Stop','#ff6b6b'],[act.tp,'Target','#3ecf9a']]){g.fillStyle=col;g.fillText(t,pw+4,y(v)-5);g.fillText(fx(v),pw+4,y(v)+6)}
+  if(act)for(const [v,t,col] of [[act.en,'Entry','#DCE3EF'],[act.sl,'Stop','#F05B68'],[act.tp,'Target','#20C997']]){g.fillStyle=col;g.fillText(t,pw+4,y(v)-5);g.fillText(fx(v),pw+4,y(v)+6)}
   if(live){ // live price: dotted line, pulsing dot on the newest candle, price tag on the scale
     const yy=y(lc.c);g.strokeStyle=lcol;g.globalAlpha=.55;g.setLineDash([2,3]);g.beginPath();g.moveTo(0,yy);g.lineTo(pw,yy);g.stroke();g.setLineDash([]);g.globalAlpha=1;
     const ex=(c.length-1)*cw+cw/2+fr*cw,ph2=(Date.now()%1600)/1600;g.fillStyle=lcol;g.globalAlpha=.35*(1-ph2);g.beginPath();g.arc(ex,yy,3+7*ph2,0,7);g.fill();g.globalAlpha=1;g.beginPath();g.arc(ex,yy,2.6,0,7);g.fill();
@@ -763,7 +815,7 @@ function drawChart(){
     const o=tzp(q.t),hh=o.hour==='24'?'00':o.hour,ch=(q.c-q.o)/q.o*100;
     const l1=`${o.month}/${o.day} ${hh}:${o.minute}   ${ch>=0?'+':''}${ch.toFixed(2)}%`,l2=`O ${fx(q.o)}  H ${fx(q.h)}  L ${fx(q.l)}  C ${fx(q.c)}`;
     g.font='10.5px Sora,system-ui,sans-serif';const bw=Math.min(pw-8,Math.max(g.measureText(l1).width,g.measureText(l2).width)+16),bx=V.cx.x<pw/2?pw-bw-4:4;
-    g.fillStyle='rgba(15,26,34,.94)';g.fillRect(bx,4,bw,36);g.strokeStyle=q.c>=q.o?'#3ecf9a':'#ff6b6b';g.strokeRect(bx+.5,4.5,bw-1,35);
+    g.fillStyle='rgba(11,20,36,.94)';g.fillRect(bx,4,bw,36);g.strokeStyle=q.c>=q.o?'#20C997':'#F05B68';g.strokeRect(bx+.5,4.5,bw-1,35);
     g.fillStyle='#8fa6b4';g.fillText(l1,bx+8,15);g.fillStyle='#e6eef3';g.fillText(l2,bx+8,30);g.font='10px Sora,system-ui,sans-serif';
   }
   $('#livetag').innerHTML=live?(wsOk?'<span class="pos">● LIVE</span>':'<span class="mut">● waiting</span>'):'<span class="amb">● scrolled back</span>';
