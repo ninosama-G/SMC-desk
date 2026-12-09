@@ -20,6 +20,9 @@ It scans for liquidity sweeps, structure shifts and order blocks, places **simul
 - [Telegram commands](#telegram-commands)
 - [Development and tests](#development-and-tests)
 - [File map](#file-map)
+- [Correlated heat](#correlated-heat)
+- [Expectancy dashboard](#expectancy-dashboard)
+- [Bot learning](#bot-learning)
 - [Troubleshooting](#troubleshooting)
 - [Privacy and security](#privacy-and-security)
 

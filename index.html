@@ -236,6 +236,7 @@ html body #deskbtn{display:flex;align-items:center;justify-content:center;width:
 #deskbtn svg{width:40px;height:40px}
 #deskbtn:active{transform:scale(.94)}
 @keyframes botfloat{50%{transform:translateY(-4px)}}
+body.dirty #deskbtn{bottom:calc(168px + env(safe-area-inset-bottom))}
 @media (prefers-reduced-motion:reduce){html body #deskbtn{animation:none}}
 .tonerow{display:flex;gap:8px;align-items:center;margin-top:8px}.tonerow b{width:38px}.tonerow select{flex:1}
 #lrn{font-size:13px;line-height:1.5}
@@ -607,16 +608,17 @@ function renderExpect(){
   const P=ENG().performance(ORD()),N=P.all.n,PN=SMC.PLAYBOOK_NAMES;
   const ST={asia:'Asia',lkz:'London KZ',lon:'London',nkz:'NY KZ',npm:'NY PM',off:'Off hours'};
   const fr=v=>v===null?'-':(v>=0?'+':'')+v.toFixed(2)+'R',pfx=v=>v===null?'-':v===Infinity?'no losses':v.toFixed(2);
-  const row=(name,s,extra)=>`<div class="lad" style="display:block;padding:6px 0"><div class="r1"><span>${escH(name)}</span><span class="mut">n=${s.n}${s.n<20?' · small sample':''}</span><b class="${cls(s.expectancy||0)}" style="margin-left:auto">${fr(s.expectancy)}</b></div>`
-    +`<div class="mut" style="font-size:12px">Win ${s.winRate===null?'-':Math.round(s.winRate*100)+'%'} · Avg R ${fr(s.avgR)} · Profit factor ${pfx(s.pf)} · ${s.wins}W ${s.losses}L ${s.be}BE${extra||''}</div></div>`;
+  const row=(name,s,extra,btn)=>`<div class="lad" style="display:block;padding:6px 0"><div class="r1"><span>${escH(name)}</span><span class="mut">n=${s.n}${s.n<20?' · small sample':''}</span><b class="${cls(s.expectancy||0)}" style="margin-left:auto">${fr(s.expectancy)}</b></div>`
+    +`<div class="mut" style="font-size:12px">Win ${s.winRate===null?'-':Math.round(s.winRate*100)+'%'} · Avg R ${fr(s.avgR)} · Profit factor ${pfx(s.pf)} · ${s.wins}W ${s.losses}L ${s.be}BE${extra||''}</div>${btn||''}</div>`;
   const tab=(t,m,order,names)=>{const ks=order.filter(k=>m[k]).concat(Object.keys(m).filter(k=>order.indexOf(k)<0));return ks.length?`<div class="mut" style="margin-top:10px">${t}</div>`+ks.map(k=>row(names&&names[k]||k,m[k])).join(''):''};
-  const off=D.offCombos||[],live=S.offCombos||[];
+  let off;try{off=D.offCombos||[]}catch(e){off=S.offCombos||[]} // render() first runs before the settings code defines D
+  const live=S.offCombos||[];
   const combos=Object.keys(P.combo).sort((a,b)=>(P.combo[a].expectancy===null)-(P.combo[b].expectancy===null)||(P.combo[a].expectancy||0)-(P.combo[b].expectancy||0)).slice(0,8);
   const ch=combos.map(k=>{const s=P.combo[k],isOff=off.indexOf(k)>=0,st=isOff!==(live.indexOf(k)>=0);
-    return row(comboName(k),s,isOff?' · <b>switched off</b>'+(st?' (not deployed)':''):(st?' · back on (not deployed)':''))
-      .replace(/<\/div><\/div>$/,`</div><button data-combo="${escH(k)}" style="margin-top:4px;padding:5px 10px">${isOff?'Switch back on':'Switch off'}</button></div>`)}).join('');
+    return row(comboName(k),s,isOff?' · <b>switched off</b>'+(st?' (not deployed)':''):(st?' · back on (not deployed)':''),
+      `<button data-combo="${escH(k)}" style="margin-top:4px;padding:5px 10px">${isOff?'Switch back on':'Switch off'}</button>`)}).join('');
   put($('#exp'),`<div class="r1"><h2 style="margin:0">Expectancy</h2><span class="mut" style="margin-left:auto">${N} closed trades</span></div>`
-    +(N?`<div class="mut">Expectancy = average R per won or lost trade. Always read it with n. Under about 20 trades it is mostly noise.</div>`
+    +(N?`<div class="mut">Expectancy = average R per won or lost trade. Always read it with n. Under about 20 trades it is mostly noise. Win rate here counts breakeven exits as not won, so it can differ from the History summary below, which leaves them out.</div>`
       +row('All trades',P.all)+tab('By setup type',P.playbook,['smc','pull','sess','box'],PN)+tab('By score band',P.band,['90+','80-89','70-79','<70'])+tab('By session',P.session,['asia','lkz','lon','nkz','npm','off'],ST)
       +`<div class="mut" style="margin-top:10px">Setup type x score band, weakest first. Switching one off only stops NEW orders of that kind. Open trades keep running. It is staged: open Settings and press Deploy.</div>`+ch
       :'<div class="mut">No closed trades yet.</div>'));
