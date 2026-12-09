@@ -66,7 +66,8 @@ const E = require('./engine.js').create({
   MIN, ADX_MIN, MIN_STOP, MIN_RR, KZ_ONLY, EQ_TOL, REQUIRE_LEVEL, MAX_TRADES, CUT: +(process.env.CUTOFF_HOUR || 21),
   LEGACY_SCORE: process.env.LEGACY_SCORE === '1', PD_ONLY: process.env.PD_ONLY === '1',
   PLAYBOOKS: process.env.PLAYBOOKS || 'smc,pull,sess,box', // setup types to trade: smc, pull, sess, box (set PLAYBOOKS=smc for the original setup only)
-  HTF_ONLY: process.env.HTF_ONLY === 'on',
+  HTF_ONLY: process.env.HTF_ONLY === 'on', DISABLED: (process.env.DISABLED_COMBOS || '').split(',').map(q => q.trim()).filter(Boolean), // e.g. DISABLED_COMBOS=box|70-79,pull|90+
+  CORR_HEAT: process.env.CORR_HEAT === 'on', // CORR_HEAT=on: correlated same-direction trades use more of MAX_HEAT_R
   DAILY_LOSS_R: numOrNull(process.env.DAILY_LOSS_R), MAX_HEAT_R: numOrNull(process.env.MAX_HEAT_R),
   MAX_SAME_DIR: numOrNull(process.env.MAX_SAME_DIR) === null ? 2 : +process.env.MAX_SAME_DIR, // 0 turns the same-direction cap off
   BE_AT_R: numOrNull(process.env.BE_AT_R), BLACKOUTS: parseBlackouts(process.env.NEWS_BLACKOUT)
@@ -239,7 +240,7 @@ async function main() {
         }
         continue;
       }
-      const block = E.riskBlock(S.orders, x, now, S.tz); // paper risk desk; open trades keep running
+      const block = E.riskBlock(S.orders, x, now, S.tz, sym); // paper risk desk; open trades keep running
       if (block) { console.log(`${sym} ${x.dir} skipped: ${block}`); continue; }
       const o = { id, sym, tf, dir: x.dir, en: x.en, sl: x.sl, tp: x.tp, rr: Math.abs(x.tp - x.en) / Math.abs(x.en - x.sl),
         sc: x.sc, risk: BAL * RISK / 100, created: now, chk: now, st: 'PENDING',

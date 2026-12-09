@@ -272,3 +272,11 @@ SMC Desk is an educational paper trading tool. Past results, simulated or backte
 ## Bot learning
 
 `python/learn.py` groups closed paper orders (win or loss, breakeven excluded) by coin and direction, coin and hour, and score band. A group is flagged **avoid** or **strong** only with at least 20 orders and when the 95% Wilson interval of its win rate sits fully below or above the breakeven rate for its reward-to-risk. Smaller losing groups appear under **watching**. Nothing is applied automatically: you read the notes in Settings and decide. Run `python python/learn.py selftest` to check it.
+
+## Correlated heat
+
+BTC, ETH and SOL tend to move together, so three same-direction trades are closer to one big trade than to three independent ones. With **Correlated heat** on (Settings, Deploy; cloud bot: `CORR_HEAT=on`), open heat is the plain R total plus, for every same-direction pair, the pair's correlation times the smaller of the two risks. Starting correlations: BTC-ETH 0.85, BTC-SOL 0.75, ETH-SOL 0.80, same coin 1. Example: BTC long plus ETH long counts 2.85R, not 2R. Opposite directions and breakeven trades add nothing. It only matters when a **Max open heat** cap is set, it only blocks new orders, and the same-direction cap still applies on top. Home shows the effective heat with the raw R beside it. It is off by default.
+
+## Expectancy dashboard
+
+The History page opens with an **Expectancy** card built from your closed orders (`performance()` in `engine.js`). It splits results by setup type, score band (70-79, 80-89, 90+) and session. Every row shows the sample size `n`, win rate (wins over all closed trades), average R, expectancy (pWin x average win - pLoss x average loss, per won or lost trade) and profit factor. Under about 20 trades a row is marked as a small sample. The weakest setup-type and score-band combinations get a **Switch off** button. It is staged like every setting: it only counts after you open Settings and press **Deploy**. A switched-off combination blocks new orders only; open trades keep running. For the cloud bot set `DISABLED_COMBOS`, for example `DISABLED_COMBOS=box|70-79`.

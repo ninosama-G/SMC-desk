@@ -259,6 +259,7 @@ html body #deskbtn{display:flex;align-items:center;justify-content:center;width:
 <div class="mut" style="margin-top:14px">Orders are simulated at the entry, stop and target the bot calculates. No real money is used. Scores count how many SMC conditions line up and are not a win probability. Not financial advice.</div>
 </div>
 <div class="page" id="pg-history">
+<div class="card" id="exp"></div>
 <div class="card" id="jrn"></div>
 <div class="card">
   <div class="r1"><h2 style="margin:0">History</h2></div>
@@ -292,6 +293,7 @@ html body #deskbtn{display:flex;align-items:center;justify-content:center;width:
   <p class="hint">More types means more orders, not automatically more profit. Check the backtest.</p>
   <label for="reql">Require a key level (yesterday high/low, equal highs/lows)</label><select id="reql"><option value="on">On (stricter, fewer setups)</option><option value="off">Off (more setups)</option></select>
   <label for="htf">HTF only: block trades against the Daily or 4H trend</label><select id="htf"><option value="off">Off</option><option value="on">On</option></select>
+  <label for="corrh">Correlated heat: BTC, ETH and SOL move together, so a same-direction trade on another coin uses more of the heat cap (needs a heat cap)</label><select id="corrh"><option value="off">Off</option><option value="on">On</option></select>
   <label for="sdir">Max orders in the same direction across BTC, ETH and SOL (0 = off)</label><input id="sdir" type="number" min="0" step="1" inputmode="numeric"><div class="chips qk" data-for="sameDir"></div>
   <label for="dlr">Daily loss lock in R (empty = off)</label><input id="dlr" type="number" step="0.5" inputmode="decimal"><div class="chips qk" data-for="dlr"></div>
   <label for="heat">Max open heat in R (empty = off)</label><input id="heat" type="number" step="0.5" inputmode="decimal"><div class="chips qk" data-for="heat"></div>
@@ -429,7 +431,7 @@ const MAX_TRADES=3;
 const numN=v=>(v===undefined||v===null||v===''||isNaN(+v))?null:+v;
 function parseBO(t){return String(t||'').split(',').map(x=>x.trim()).filter(Boolean).map(x=>{const[hm,b,a]=x.split('/');return{hm,before:b===undefined?10:+b,after:a===undefined?10:+a}})}
 const ALLPB=['smc','pull','sess','box'];
-function cfgNow(){return{PLAYBOOKS:(S.pb&&S.pb.length?S.pb:ALLPB),MIN:S.min,REQUIRE_LEVEL:S.reqLevel!==false,HTF_ONLY:!!S.htfOnly,DAILY_LOSS_R:numN(S.dlr),MAX_HEAT_R:numN(S.heat),MAX_SAME_DIR:numN(S.sameDir)===null?2:+S.sameDir,BE_AT_R:numN(S.beR),BLACKOUTS:parseBO(S.news)}}
+function cfgNow(){return{PLAYBOOKS:(S.pb&&S.pb.length?S.pb:ALLPB),MIN:S.min,REQUIRE_LEVEL:S.reqLevel!==false,HTF_ONLY:!!S.htfOnly,CORR_HEAT:!!S.corrHeat,DISABLED:S.offCombos||[],DAILY_LOSS_R:numN(S.dlr),MAX_HEAT_R:numN(S.heat),MAX_SAME_DIR:numN(S.sameDir)===null?2:+S.sameDir,BE_AT_R:numN(S.beR),BLACKOUTS:parseBO(S.news)}}
 var _E=null,_Ek='';
 function ENG(){const c=cfgNow(),k=JSON.stringify(c);if(!_E||k!==_Ek){_E=SMC.create(c);_Ek=k}return _E}
 const HTF={};let htfAt={};
@@ -479,7 +481,7 @@ function evalOrder(o,k,px){
   return ev;
 }
 const MISSED=new Set();
-function riskHold(id,x){const b=ENG().riskBlock(S.orders,x,Date.now(),effTz());if(!b)return false;if(!MISSED.has(id+'|r')){MISSED.add(id+'|r');notify(`${x.dir} setup skipped`,`Risk desk: ${b}. No order placed.`)}return true}
+function riskHold(id,x){const b=ENG().riskBlock(S.orders,x,Date.now(),effTz(),String(id).split('|')[0]);if(!b)return false;if(!MISSED.has(id+'|r')){MISSED.add(id+'|r');notify(`${x.dir} setup skipped`,`Risk desk: ${b}. No order placed.`)}return true}
 function handle(sym,r,k){
   const name=sym.replace('USDT',''),x=r.sig;
   if(x&&x.live&&x.sc>=S.min&&!gateOn()){
@@ -595,8 +597,36 @@ function render(){
     setOrds(calH+dayH+sumH+(fl.length?fl.slice(0,HN).map(o=>ordRow(o,true)).join('')+(fl.length>HN?`<button id="hmore" style="margin-top:8px">Show more (${fl.length-HN} left)</button>`:''):`<div class="mut">No past orders match.</div>`));
   }
   renderHome();
+  try{renderExpect()}catch(e){console.log('expect',e)}
   try{renderJournal()}catch(e){console.log('journal',e)}
 }
+
+// ---- Expectancy dashboard: setup type, score band, session, and switch-off for weak combos (staged, then Deploy) ----
+const comboName=k=>{const [p,b]=String(k).split('|');return (SMC.PLAYBOOK_NAMES[p]||p)+' '+b};
+function renderExpect(){
+  const P=ENG().performance(ORD()),N=P.all.n,PN=SMC.PLAYBOOK_NAMES;
+  const ST={asia:'Asia',lkz:'London KZ',lon:'London',nkz:'NY KZ',npm:'NY PM',off:'Off hours'};
+  const fr=v=>v===null?'-':(v>=0?'+':'')+v.toFixed(2)+'R',pfx=v=>v===null?'-':v===Infinity?'no losses':v.toFixed(2);
+  const row=(name,s,extra)=>`<div class="lad" style="display:block;padding:6px 0"><div class="r1"><span>${escH(name)}</span><span class="mut">n=${s.n}${s.n<20?' · small sample':''}</span><b class="${cls(s.expectancy||0)}" style="margin-left:auto">${fr(s.expectancy)}</b></div>`
+    +`<div class="mut" style="font-size:12px">Win ${s.winRate===null?'-':Math.round(s.winRate*100)+'%'} · Avg R ${fr(s.avgR)} · Profit factor ${pfx(s.pf)} · ${s.wins}W ${s.losses}L ${s.be}BE${extra||''}</div></div>`;
+  const tab=(t,m,order,names)=>{const ks=order.filter(k=>m[k]).concat(Object.keys(m).filter(k=>order.indexOf(k)<0));return ks.length?`<div class="mut" style="margin-top:10px">${t}</div>`+ks.map(k=>row(names&&names[k]||k,m[k])).join(''):''};
+  const off=D.offCombos||[],live=S.offCombos||[];
+  const combos=Object.keys(P.combo).sort((a,b)=>(P.combo[a].expectancy===null)-(P.combo[b].expectancy===null)||(P.combo[a].expectancy||0)-(P.combo[b].expectancy||0)).slice(0,8);
+  const ch=combos.map(k=>{const s=P.combo[k],isOff=off.indexOf(k)>=0,st=isOff!==(live.indexOf(k)>=0);
+    return row(comboName(k),s,isOff?' · <b>switched off</b>'+(st?' (not deployed)':''):(st?' · back on (not deployed)':''))
+      .replace(/<\/div><\/div>$/,`</div><button data-combo="${escH(k)}" style="margin-top:4px;padding:5px 10px">${isOff?'Switch back on':'Switch off'}</button></div>`)}).join('');
+  put($('#exp'),`<div class="r1"><h2 style="margin:0">Expectancy</h2><span class="mut" style="margin-left:auto">${N} closed trades</span></div>`
+    +(N?`<div class="mut">Expectancy = average R per won or lost trade. Always read it with n. Under about 20 trades it is mostly noise.</div>`
+      +row('All trades',P.all)+tab('By setup type',P.playbook,['smc','pull','sess','box'],PN)+tab('By score band',P.band,['90+','80-89','70-79','<70'])+tab('By session',P.session,['asia','lkz','lon','nkz','npm','off'],ST)
+      +`<div class="mut" style="margin-top:10px">Setup type x score band, weakest first. Switching one off only stops NEW orders of that kind. Open trades keep running. It is staged: open Settings and press Deploy.</div>`+ch
+      :'<div class="mut">No closed trades yet.</div>'));
+}
+$('#exp').addEventListener('click',e=>{
+  const b=e.target.closest&&e.target.closest('[data-combo]');if(!b)return;
+  const k=b.dataset.combo,cur=D.offCombos||[];
+  D.offCombos=cur.indexOf(k)>=0?cur.filter(q=>q!==k):cur.concat([k]);
+  refreshDirty();renderExpect();toast('Staged. Open Settings and press Deploy.');
+});
 
 // ---- Journal: expectancy by session, coin and killzone ----
 function renderJournal(){
@@ -640,7 +670,7 @@ function renderRisk(){
   const act=O.filter(o=>o.st==='OPEN'||o.st==='PENDING'),L=act.filter(o=>o.dir==='LONG').length,Sh=act.length-L;
   const lock=c.DAILY_LOSS_R!=null&&cr<=-c.DAILY_LOSS_R;
   put($('#riskline'),`<div class="r1"><h2 style="margin:0">Risk desk (paper)</h2>${lock?'<span class="pill SHORT" style="margin-left:auto">DAILY LOSS LOCK</span>':''}</div>`
-    +`<div class="grid"><div><small>Open heat</small><b>${heat.r.toFixed(1)}R</b><small>${money(heat.r*per)} at risk${c.MAX_HEAT_R!=null?' · max '+c.MAX_HEAT_R+'R':''}</small></div>`
+    +`<div class="grid"><div><small>Open heat</small><b>${heat.r.toFixed(c.CORR_HEAT?2:1)}R</b><small>${c.CORR_HEAT?'effective, '+heat.raw.toFixed(1)+'R raw · ':''}${money(heat.raw*per)} at risk${c.MAX_HEAT_R!=null?' · max '+c.MAX_HEAT_R+'R':''}</small></div>`
     +`<div><small>Closed today</small><b class="${cls(cr)}">${cr>=0?'+':''}${cr.toFixed(1)}R</b><small>${c.DAILY_LOSS_R!=null?'lock at -'+c.DAILY_LOSS_R+'R':'loss lock off'}</small></div>`
     +`<div><small>Same-direction cap</small><b>${c.MAX_SAME_DIR>0?'L '+L+' / S '+Sh+' (max '+c.MAX_SAME_DIR+')':'off'}</b></div></div>`);
 }
@@ -1190,6 +1220,8 @@ const SF=[
   {k:'cutoff',id:'cut',label:'Stop new orders at',def:21,get:e=>Math.min(23,Math.max(1,parseInt(e.value,10)||21)),fmt:v=>v+':00'},
   {k:'reqLevel',id:'reql',label:'Require a key level',def:true,get:e=>e.value!=='off',set:(e,v)=>{e.value=v===false?'off':'on'},fmt:v=>v?'On':'Off'},
   {k:'htfOnly',id:'htf',label:'HTF only',def:false,get:e=>e.value==='on',set:(e,v)=>{e.value=v?'on':'off'},fmt:v=>v?'On':'Off'},
+  {k:'corrHeat',id:'corrh',label:'Correlated heat',def:false,get:e=>e.value==='on',set:(e,v)=>{e.value=v?'on':'off'},fmt:v=>v?'On':'Off'},
+  {k:'offCombos',label:'Switched-off setups',def:[],fmt:v=>v&&v.length?v.map(comboName).join(', '):'None'},
   {k:'sameDir',id:'sdir',label:'Max same direction',def:2,get:e=>e.value===''?2:Math.max(0,Math.floor(+e.value)||0),fmt:v=>v===0?'Off':String(v)},
   {k:'dlr',id:'dlr',label:'Daily loss lock',def:'',get:e=>e.value.trim(),fmt:rstr},
   {k:'heat',id:'heat',label:'Max open heat',def:'',get:e=>e.value.trim(),fmt:rstr},
@@ -1329,7 +1361,7 @@ function deploy(d){
   const keys=new Set(d.map(x=>x.f.k));
   for(const f of SF){if(f.k==='tz')continue;if(keys.has(f.k))S[f.k]=D[f.k]}
   save();
-  const recompute=['pb','min','reqLevel','htfOnly','sameDir','dlr','heat','beR','news','tz','cutoff'].some(k=>keys.has(k));
+  const recompute=['pb','min','reqLevel','htfOnly','corrHeat','offCombos','sameDir','dlr','heat','beR','news','tz','cutoff'].some(k=>keys.has(k));
   if(keys.has('tz'))setTz(D.tz);
   if(recompute){_E=null;for(const k in R)delete R[k]}
   if(keys.has('key'))modeTxt();

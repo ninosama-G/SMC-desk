@@ -15,6 +15,9 @@
     PD_ONLY: false,         // with LEGACY_SCORE: switch on just the premium/discount chip (backtest row)
     HTF_ONLY: false,        // hard block against Daily/4H trend (default off)
     DAILY_LOSS_R: null, MAX_HEAT_R: null, MAX_SAME_DIR: 2, BE_AT_R: null, // risk desk (paper). null = off, MAX_SAME_DIR 0 = off
+    DISABLED: [],           // switched-off setup combos as 'playbook|score band', e.g. 'box|70-79'. Blocks NEW orders only.
+    CORR_HEAT: false,       // true = open heat counts correlated same-direction trades extra (needs MAX_HEAT_R to matter)
+    CORR: { BTCUSDT: { ETHUSDT: 0.85, SOLUSDT: 0.75 }, ETHUSDT: { SOLUSDT: 0.80 } }, // pair correlations 0..1; same coin = 1, unknown pair = 0
     BLACKOUTS: [],          // [{ hm: '18:30', before: 10, after: 10 }] in the user's time zone
     PLAYBOOKS: 'smc'        // setup types to look for: smc (sweep+CHoCH+OB), pull (trend pullback), sess (Asia sweep in London), box (box breakout)
   };
@@ -415,7 +418,21 @@
     // ---------- risk desk (paper) ----------
     const active = orders => orders.filter(o => o.st === 'OPEN' || o.st === 'PENDING');
     const closedRToday = (orders, td, tz) => orders.filter(o => (o.st === 'WIN' || o.st === 'LOSS' || o.st === 'BE') && o.closeT && tradingDay(o.closeT, tz) === td).reduce((s, o) => s + (o.r || 0), 0);
-    const openHeat = orders => { const a = active(orders); return { n: a.length, r: a.reduce((s, o) => s + (o.be ? 0 : 1), 0) }; };
+    const corrOf = (a, b) => {
+      if (!a || !b) return 0; if (a === b) return 1;
+      const m = C.CORR || {}, v = m[a] && m[a][b] != null ? m[a][b] : m[b] && m[b][a] != null ? m[b][a] : 0;
+      return Math.min(1, Math.max(0, +v || 0));
+    };
+    // effective heat in R: every live risk counts 1R (0R once at breakeven), and each same-direction pair adds
+    // correlation x the smaller of the two. Opposite directions add nothing (a cross-coin hedge is never perfect).
+    const heatOf = list => {
+      const w = list.map(o => (o.be ? 0 : 1)), raw = w.reduce((s, v) => s + v, 0); let extra = 0;
+      for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++)
+        if (list[i].dir === list[j].dir) extra += corrOf(list[i].sym, list[j].sym) * Math.min(w[i], w[j]);
+      return { raw, extra, eff: raw + extra };
+    };
+    // r = the heat the cap is judged on (raw R unless CORR_HEAT is on); raw and eff are always given for display
+    const openHeat = orders => { const a = active(orders), h = heatOf(a); return { n: a.length, r: C.CORR_HEAT ? h.eff : h.raw, raw: h.raw, eff: h.eff }; };
     function inBlackout(ms, tz) {
       if (!C.BLACKOUTS || !C.BLACKOUTS.length) return null;
       const o = localParts(ms, tz), now = (parseInt(o.hour, 10) % 24) * 60 + parseInt(o.minute, 10);
@@ -427,10 +444,35 @@
       return null;
     }
     // reason a NEW order must not be placed, or null. Open trades are never touched by these gates.
-    function riskBlock(orders, x, ms, tz) {
+    // ---------- expectancy dashboard (pure; closed orders in, numbers out) ----------
+    const scoreBand = sc => sc >= 90 ? '90+' : sc >= 80 ? '80-89' : sc >= 70 ? '70-79' : '<70';
+    const comboOf = o => (o.kind || 'smc') + '|' + scoreBand(o.sc);
+    const statRow = list => {
+      const n = list.length, rs = list.map(o => o.r || 0), sum = a => a.reduce((s, v) => s + v, 0);
+      const W = list.filter(o => o.st === 'WIN'), L = list.filter(o => o.st === 'LOSS'), dec = W.length + L.length;
+      const gw = sum(rs.filter(r => r > 0)), gl = -sum(rs.filter(r => r < 0));
+      return { n, wins: W.length, losses: L.length, be: n - dec,
+        winRate: n ? W.length / n : null,                 // wins / all closed trades (breakeven counts as not a win)
+        avgR: n ? sum(rs) / n : null,                     // mean R over all closed trades, breakeven = 0R
+        expectancy: dec ? (W.length / dec) * (sum(W.map(o => o.r || 0)) / W.length || 0) - (L.length / dec) * (-sum(L.map(o => o.r || 0)) / L.length || 0) : null, // per decided trade: pWin x avgWin - pLoss x avgLoss
+        pf: gl ? gw / gl : (gw > 0 ? Infinity : null) };  // gross win R / gross loss R, Infinity = no losses yet
+    };
+    function performance(orders) {
+      const closed = (orders || []).filter(o => o.st === 'WIN' || o.st === 'LOSS' || o.st === 'BE');
+      const by = f => { const m = {}; closed.forEach(o => (m[f(o)] = m[f(o)] || []).push(o)); const r = {}; for (const k in m) r[k] = statRow(m[k]); return r; };
+      return { all: statRow(closed), playbook: by(o => o.kind || 'smc'), band: by(o => scoreBand(o.sc)),
+        session: by(o => o.session || sessionRibbon(o.fillT || o.created, 'UTC').key), combo: by(comboOf) };
+    }
+    function riskBlock(orders, x, ms, tz, sym) { // sym (or x.sym) is the coin of the new order; without it no correlation is applied
       const td = tradingDay(ms, tz);
       if (C.DAILY_LOSS_R != null && closedRToday(orders, td, tz) <= -C.DAILY_LOSS_R) return 'daily loss lock';
-      if (C.MAX_HEAT_R != null && openHeat(orders).r + 1 > C.MAX_HEAT_R) return 'max open heat';
+      if (C.DISABLED && C.DISABLED.length && C.DISABLED.indexOf(comboOf(x)) >= 0) return `${PBN[x.kind || 'smc']} ${scoreBand(x.sc)} is switched off`;
+      if (C.MAX_HEAT_R != null) {
+        if (C.CORR_HEAT) {
+          const after = heatOf(active(orders).concat([{ sym: sym || x.sym, dir: x.dir }])).eff;
+          if (after > C.MAX_HEAT_R + 1e-9) return `max open heat (correlated ${after.toFixed(2)}R would exceed ${C.MAX_HEAT_R}R)`;
+        } else if (openHeat(orders).r + 1 > C.MAX_HEAT_R) return 'max open heat';
+      }
       if (C.MAX_SAME_DIR > 0 && active(orders).filter(o => o.dir === x.dir).length >= C.MAX_SAME_DIR) return `same-direction cap (${C.MAX_SAME_DIR})`;
       if (inBlackout(ms, tz)) return 'news blackout';
       return null;
@@ -438,7 +480,7 @@
 
     return { cfg: C, analyze, evalOrder, scanLong, mir, tradingDay, localParts, localHour, validTz, piv, ema, atr, adx, fx,
       prevDayLevels, equalLevels, equalGroups, internalTarget, ladder, watchText, sessionRanges, sessionRibbon, biasStack, dealingRange,
-      trendOf, lastBreak, smtCheck, peerOf, killzone, riskBlock, closedRToday, openHeat, inBlackout, hmText, PBN };
+      trendOf, lastBreak, smtCheck, peerOf, killzone, riskBlock, closedRToday, openHeat, heatOf, corrOf, performance, scoreBand, comboOf, inBlackout, hmText, PBN };
   }
   return { create, DEFAULTS, PLAYBOOK_NAMES: { smc: 'Sweep + CHoCH + OB', pull: 'Trend pullback', sess: 'Asia sweep in London', box: 'Box breakout' }, TFMS, SESS, mir, piv, ema, atr, adx, tradingDay, localParts, validTz, trendOf, lastBreak, dealingRange, smtCheck, peerOf, sessionRibbon, killzone, hmText };
 });

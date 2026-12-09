@@ -142,3 +142,45 @@ test('box breakout: LONG on the first strong close above a box ceiling, entry at
 });
 console.log(fails ? `${fails} test(s) failed` : 'all tests passed');
 process.exit(fails ? 1 : 0);
+test('correlation-aware heat (CORR_HEAT) is off by default and counts correlated same-direction trades extra', () => {
+  const ms = Date.UTC(2026, 11, 5, 8, 0), o = (sym, dir, be) => ({ st: 'OPEN', sym, dir, be });
+  const book = [o('BTCUSDT', 'LONG')], x = { dir: 'LONG' };
+  // off: plain count, the sym argument changes nothing
+  const off = create({ MAX_HEAT_R: 2, MAX_SAME_DIR: 0 });
+  assert.strictEqual(off.riskBlock(book, x, ms, 'UTC', 'ETHUSDT'), null);
+  assert.deepStrictEqual([off.openHeat(book).r, off.openHeat(book).raw], [1, 1]);
+  // on: BTC long + ETH long = 1 + 1 + 0.85 = 2.85R > 2R cap
+  const on = create({ MAX_HEAT_R: 2, MAX_SAME_DIR: 0, CORR_HEAT: true });
+  assert(/correlated 2\.85R/.test(on.riskBlock(book, x, ms, 'UTC', 'ETHUSDT')));
+  assert(/correlated 2\.75R/.test(on.riskBlock(book, x, ms, 'UTC', 'SOLUSDT')));
+  assert(/correlated 2\.80R/.test(on.riskBlock([o('ETHUSDT', 'LONG')], x, ms, 'UTC', 'SOLUSDT')));
+  assert(Math.abs(on.openHeat([o('BTCUSDT', 'LONG'), o('ETHUSDT', 'LONG')]).eff - 2.85) < 1e-9);
+  // opposite direction adds nothing; a breakeven trade adds nothing; room under a roomier cap is allowed
+  assert.strictEqual(on.riskBlock(book, { dir: 'SHORT' }, ms, 'UTC', 'ETHUSDT'), null); // 2.00R, exactly at the cap
+  assert.strictEqual(create({ MAX_HEAT_R: 2, MAX_SAME_DIR: 0, CORR_HEAT: true }).riskBlock([o('BTCUSDT', 'LONG', true)], x, ms, 'UTC', 'ETHUSDT'), null);
+  assert.strictEqual(create({ MAX_HEAT_R: 3, MAX_SAME_DIR: 0, CORR_HEAT: true }).riskBlock(book, x, ms, 'UTC', 'ETHUSDT'), null);
+  // unknown sym: no correlation applied, so it behaves like plain heat; the hard same-direction cap still works with the flag on
+  assert.strictEqual(on.riskBlock(book, x, ms, 'UTC'), null);
+  assert(/same-direction/.test(create({ MAX_SAME_DIR: 1, CORR_HEAT: true }).riskBlock(book, x, ms, 'UTC', 'ETHUSDT')));
+});
+test('performance(): n, win rate, average R, expectancy and profit factor by playbook, score band and session', () => {
+  const o = (st, r, sc, kind, session) => ({ st, r, sc, kind, session, sym: 'BTCUSDT', created: 0 });
+  const P = E.performance([o('WIN', 2, 85, undefined, 'lkz'), o('WIN', 2, 85, undefined, 'lkz'), o('LOSS', -1, 72, undefined, 'asia'), o('BE', 0, 95, 'box', 'npm'), o('PENDING', 0, 90, 'box', 'npm')]);
+  const s = P.playbook.smc; // 2 wins, 1 loss
+  assert.strictEqual(s.n, 3); assert.strictEqual(s.wins, 2); assert(Math.abs(s.winRate - 2 / 3) < 1e-9);
+  assert(Math.abs(s.avgR - 1) < 1e-9); assert(Math.abs(s.expectancy - 1) < 1e-9); assert.strictEqual(s.pf, 4);
+  assert.strictEqual(P.playbook.box.n, 1); assert.strictEqual(P.playbook.box.expectancy, null); assert.strictEqual(P.playbook.box.pf, null); // open orders and breakeven-only: no verdict
+  assert.deepStrictEqual(Object.keys(P.band).sort(), ['70-79', '80-89', '90+']); assert.strictEqual(P.band['80-89'].n, 2);
+  assert.strictEqual(P.session.lkz.n, 2); assert.strictEqual(P.combo['smc|80-89'].wins, 2);
+  assert.strictEqual(P.all.n, 4); assert.strictEqual(E.performance([]).all.n, 0); assert.strictEqual(E.performance([o('WIN', 1, 80)]).all.pf, Infinity);
+  assert.deepStrictEqual([69, 70, 79, 80, 89, 90, 100].map(E.scoreBand), ['<70', '70-79', '70-79', '80-89', '80-89', '90+', '90+']);
+});
+test('DISABLED combos block new orders only, and are off by default', () => {
+  const ms = Date.UTC(2026, 11, 5, 8, 0), x = { dir: 'LONG', kind: 'box', sc: 74 }, open = { st: 'OPEN', dir: 'LONG', sym: 'BTCUSDT' };
+  assert.strictEqual(E.riskBlock([], x, ms, 'UTC'), null);
+  const D = create({ DISABLED: ['box|70-79'], MAX_SAME_DIR: 0 });
+  assert(/Box breakout 70-79 is switched off/.test(D.riskBlock([], x, ms, 'UTC')));
+  assert.strictEqual(D.riskBlock([], { ...x, sc: 85 }, ms, 'UTC'), null); assert.strictEqual(D.riskBlock([], { ...x, kind: 'pull' }, ms, 'UTC'), null);
+  assert.strictEqual(D.openHeat([open]).n, 1); // open trades are never touched
+});
+
