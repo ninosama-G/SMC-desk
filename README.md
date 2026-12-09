@@ -32,7 +32,9 @@ It scans for liquidity sweeps, structure shifts and order blocks, places **simul
 - **Cloud paper book.** A GitHub Action runs every 5 minutes, 24/7, even when the app is closed.
 - **Safe settings.** Settings are a draft until you review and **Deploy** them. Three risk profiles make it a one-tap choice.
 - **History and journal.** Calendar heat map, win rate by day, expectancy by session, CSV export.
-- **Desk Master.** An optional AI mentor chat with voice, using your own Anthropic API key.
+- **Desk Master.** An optional AI mentor chat with voice, using your own Anthropic API key. Open it from the floating bot button.
+- **Alert sounds.** Pick a tone per coin in Settings (Bitcoin has a coin-drop tone) and set the volume.
+- **Bot learning.** A Python learner studies the bot's own closed paper orders and writes advisory notes to `learned.json`.
 
 ## How it fits together
 
@@ -239,6 +241,9 @@ The `engine` workflow runs the tests on every push and pull request. There is no
 | `backtest.js` | Replays the strategy on real history and compares settings (manual Action). |
 | `lab.js` | The training lab (manual Action). |
 | `engine.test.js` | Offline tests. |
+| `python/learn.py` | Learner. `learn` reads `state.json` and writes `learned.json`; `collect` downloads Binance candles to `data/`; `selftest` checks it. Standard library only. |
+| `learned.json` | Learner output shown in Settings. Advisory only. |
+| `.github/workflows/learn.yml` | Runs the learner weekly (Mondays 06:00 UTC) and on demand. |
 | `sw.js`, `manifest.json`, `icon-*.png` | Offline cache and installable app files. |
 | `state.json` | Cloud orders and state. Committed by the scan workflow only. |
 | `.github/workflows/` | `scan.yml` (every 5 min), `engine.yml` (tests), `backtest.yml` and `lab.yml` (manual). |
@@ -263,3 +268,7 @@ The `engine` workflow runs the tests on every push and pull request. There is no
 ## Disclaimer
 
 SMC Desk is an educational paper trading tool. Past results, simulated or backtested, do not predict future results. Nothing here is financial advice.
+
+## Bot learning
+
+`python/learn.py` groups closed paper orders (win or loss, breakeven excluded) by coin and direction, coin and hour, and score band. A group is flagged **avoid** or **strong** only with at least 20 orders and when the 95% Wilson interval of its win rate sits fully below or above the breakeven rate for its reward-to-risk. Smaller losing groups appear under **watching**. Nothing is applied automatically: you read the notes in Settings and decide. Run `python python/learn.py selftest` to check it.

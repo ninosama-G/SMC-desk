@@ -1,0 +1,10 @@
+{
+ "updated": "2026-12-09T04:30:29+00:00",
+ "closedOrders": 2,
+ "wins": 1,
+ "minSamples": 20,
+ "avoid": [],
+ "strong": [],
+ "watch": [],
+ "note": "Advisory. A bucket is only flagged after enough orders and a 95% interval that clears breakeven. Small samples stay in watch."
+}

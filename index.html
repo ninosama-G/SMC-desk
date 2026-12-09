@@ -230,6 +230,15 @@ body.dirty{padding-bottom:190px}
 .chips,.ctools .chips{padding:6px 3px}
 .chips button.on,.qk button.on,.seg.on{box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 0 1px rgba(20,50,130,.5)}
 .top{margin:0 -12px;padding-left:12px;padding-right:12px;background:linear-gradient(180deg,rgba(4,7,13,.88),rgba(4,7,13,.55) 70%,rgba(4,7,13,0))}
+/* floating bot button + alert sounds */
+#nav #nav-chat{display:none}
+html body #deskbtn{display:flex;align-items:center;justify-content:center;width:60px;height:60px;padding:0;border-radius:50%;right:14px;bottom:calc(96px + env(safe-area-inset-bottom));background:radial-gradient(circle at 35% 28%,#8fb6ff,#2a5bd0 62%,#17389a);border:1px solid rgba(190,215,255,.55);box-shadow:0 6px 18px rgba(0,0,0,.55),0 0 16px rgba(94,150,255,.45);animation:botfloat 3.2s ease-in-out infinite}
+#deskbtn svg{width:40px;height:40px}
+#deskbtn:active{transform:scale(.94)}
+@keyframes botfloat{50%{transform:translateY(-4px)}}
+@media (prefers-reduced-motion:reduce){html body #deskbtn{animation:none}}
+.tonerow{display:flex;gap:8px;align-items:center;margin-top:8px}.tonerow b{width:38px}.tonerow select{flex:1}
+#lrn{font-size:13px;line-height:1.5}
 </style></head><body>
 <div class="top"><b class="brand">SMC Desk</b><span class="mut" id="upd">Connecting...</span><span style="margin-left:auto"></span><select id="tf"><option>5m</option><option>15m</option><option>1h</option></select><button class="go" id="start">Alerts</button></div>
 <div class="page on" id="pg-home">
@@ -338,6 +347,20 @@ body.dirty{padding-bottom:190px}
   </div></details>
 </section>
 
+<section class="card sec" id="sec-sound">
+  <h2>Alert sounds</h2>
+  <div class="mut">Each coin can have its own tone. Changes apply instantly. Bitcoin gets the coin-drop tone by default.</div>
+  <div class="tonerow"><b>BTC</b><select id="tn-BTC"></select><button data-play="BTC">Play</button></div>
+  <div class="tonerow"><b>ETH</b><select id="tn-ETH"></select><button data-play="ETH">Play</button></div>
+  <div class="tonerow"><b>SOL</b><select id="tn-SOL"></select><button data-play="SOL">Play</button></div>
+  <label for="tvol">Volume: <b id="tvv"></b></label><input type="range" id="tvol" min="0.05" max="0.6" step="0.05">
+</section>
+
+<section class="card sec" id="sec-learn">
+  <h2>Bot learning</h2>
+  <div id="lrn" class="mut">Loading...</div>
+</section>
+
 <section class="card sec" id="sec-tools">
   <h2>Tools</h2>
   <button id="test">Send test alert</button>
@@ -350,7 +373,7 @@ body.dirty{padding-bottom:190px}
   <button id="nav-chat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Ask</button>
   <button id="nav-settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Settings</button>
 </nav>
-<button id="deskbtn">Ask Desk Master</button>
+<button id="deskbtn" aria-label="Ask Desk Master"><svg viewBox="0 0 40 40" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M20 4v5"/><circle cx="20" cy="3.6" r="1.8" fill="#fff"/><rect x="6" y="9" width="28" height="22" rx="9" fill="#0b1630"/><circle cx="14.5" cy="19" r="3.2" fill="#7fe3ff" stroke="none"/><circle cx="25.5" cy="19" r="3.2" fill="#7fe3ff" stroke="none"/><path d="M14 26q6 4 12 0"/><path d="M3 18v6M37 18v6"/></svg></button>
 <div id="deskpanel">
   <div class="chead"><b>Desk Master</b><span class="mut" id="cmode"></span><button id="cvoice" style="margin-left:auto;padding:5px 10px"></button><button id="cclose" style="padding:5px 12px">Close</button></div>
   <div id="cmsgs"></div>
@@ -434,9 +457,15 @@ async function getH1(sym){
 }
 
 // ---- alerts ----
-function beep(){try{const a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.value=.2;o.start();o.stop(a.currentTime+.3)}catch(e){}}
+const TONES={beep:{n:'Classic beep',s:[[880,0,.3,'sine']]},coin:{n:'Bitcoin coin drop',s:[[988,0,.1,'triangle'],[1319,.1,.55,'triangle']]},chime:{n:'Bell chime',s:[[784,0,.25,'sine'],[1047,.16,.3,'sine'],[1319,.32,.5,'sine']]},pulse:{n:'Triple pulse',s:[[660,0,.12,'square'],[660,.2,.12,'square'],[660,.4,.12,'square']]},siren:{n:'Siren',s:[[880,0,.25,'sawtooth'],[660,.25,.25,'sawtooth'],[880,.5,.25,'sawtooth'],[660,.75,.25,'sawtooth']]},off:{n:'Silent',s:[]}};
+const TONE_DEF={BTC:'coin',ETH:'beep',SOL:'beep'};
+const toneFor=c=>(S.tones&&S.tones[c]&&TONES[S.tones[c]]?S.tones[c]:TONE_DEF[c])||'beep';
+function playTone(name){try{const T=TONES[name]||TONES.beep,a=new(window.AudioContext||window.webkitAudioContext)(),vol=Math.min(.6,Math.max(.05,+S.vol||.2));
+  for(const [f,at,d,ty] of T.s){const o=a.createOscillator(),g=a.createGain(),t0=a.currentTime+at;o.type=ty;o.frequency.value=f;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(vol,t0);g.gain.exponentialRampToValueAtTime(.001,t0+d);o.start(t0);o.stop(t0+d+.02)}
+  setTimeout(()=>{try{a.close()}catch(e){}},2000)}catch(e){}}
+function beep(){playTone('beep')}
 function notify(title,body){
-  beep();
+  playTone(toneFor((String(title).match(/\b(BTC|ETH|SOL)\b/)||[])[1]));
   try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}
   try{if(window.Notification&&Notification.permission==='granted')new Notification(title,{body})}catch(e){}
   if(S.tg&&S.chat)fetch(`https://api.telegram.org/bot${S.tg}/sendMessage?chat_id=${encodeURIComponent(S.chat)}&text=${encodeURIComponent(title+'\n'+body)}`).catch(()=>{});
@@ -1312,6 +1341,18 @@ function deploy(d){
 $('#ddep').onclick=openReview;
 $('#ddisc').onclick=()=>{loadDraft();tzInfo();toast('Draft discarded')};
 $('#test').onclick=()=>{notify('Test alert','Alerts are working.')};
+(function(){
+  for(const c of ['BTC','ETH','SOL']){const el=$('#tn-'+c);if(!el)continue;
+    el.innerHTML=Object.keys(TONES).map(k=>`<option value="${k}">${TONES[k].n}</option>`).join('');el.value=toneFor(c);
+    el.onchange=()=>{S.tones=Object.assign({},S.tones,{[c]:el.value});save();playTone(el.value)}}
+  document.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>playTone(toneFor(b.dataset.play)));
+  const v=$('#tvol');v.value=Math.min(.6,Math.max(.05,+S.vol||.2));$('#tvv').textContent=Math.round(v.value*100)+'%';
+  v.oninput=()=>{S.vol=+v.value;$('#tvv').textContent=Math.round(v.value*100)+'%';save()};v.onchange=()=>playTone(toneFor('BTC'));
+  fetch('learned.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(L=>{
+    const row=a=>a.length?a.slice(0,4).map(x=>`${escH(x.bucket)} (${x.n} orders, ${Math.round(x.winRate*100)}% wins)`).join('; '):'none yet';
+    $('#lrn').innerHTML=`Learned from <b>${L.closedOrders}</b> closed orders (updated ${escH(String(L.updated).slice(0,10))}).<br>Avoid: ${row(L.avoid)}<br>Strong: ${row(L.strong)}<br>Watching: ${row(L.watch)}<br><span class="mut">Advisory only. It never changes your rules by itself.</span>`
+  }).catch(()=>{$('#lrn').textContent='No learning file yet. Run the learn workflow in GitHub Actions.'});
+})();
 $('#reset').onclick=async()=>{
   const ok=await sheet('Clear all orders?','<div class="mut">This removes every order and result saved in this app. The cloud bot and your settings are not touched.</div>','Clear everything',true);
   if(ok){S.orders=[];save();render();toast('Orders cleared')}
