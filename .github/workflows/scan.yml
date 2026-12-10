@@ -37,7 +37,7 @@ jobs:
           WORKER_KEY: ${{ secrets.WORKER_KEY }}
           SCAN_SOURCE: ${{ inputs.source == 'worker' && 'worker' || '' }}
           # strategy and risk desk (see README, Configuration)
-          PLAYBOOKS: smc,pull,sess,box
+          PLAYBOOKS: smc,pull,sess,box   # add ,amd to also trade the Judas swing (AMD), after checking the walk-forward report
           MAX_TRADES_PER_DAY: '3'
           MAX_SAME_DIR: '2'
           # DAILY_LOSS_R: '3'
