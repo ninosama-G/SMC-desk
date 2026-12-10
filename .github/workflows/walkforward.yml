@@ -32,6 +32,7 @@ jobs:
         env:
           TG_TOKEN: ${{ secrets.TG_TOKEN }}
           TG_CHAT: ${{ secrets.TG_CHAT }}
+          PLAYBOOKS: smc,pull,sess,box,amd   # include the opt-in Judas swing so it is ranked against the others
           WF_DAYS: ${{ inputs.days || '390' }}
           WF_TRAIN: ${{ inputs.train || '180' }}
           WF_TEST: ${{ inputs.test || '60' }}
