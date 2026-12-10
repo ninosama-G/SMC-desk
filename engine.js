@@ -19,7 +19,7 @@
     CORR_HEAT: false,       // true = open heat counts correlated same-direction trades extra (needs MAX_HEAT_R to matter)
     CORR: { BTCUSDT: { ETHUSDT: 0.85, SOLUSDT: 0.75 }, ETHUSDT: { SOLUSDT: 0.80 } }, // pair correlations 0..1; same coin = 1, unknown pair = 0
     BLACKOUTS: [],          // [{ hm: '18:30', before: 10, after: 10 }] in the user's time zone
-    PLAYBOOKS: 'smc'        // setup types to look for: smc (sweep+CHoCH+OB), pull (trend pullback), sess (Asia sweep in London), box (box breakout)
+    PLAYBOOKS: 'smc'        // setup types to look for: smc (sweep+CHoCH+OB), pull (trend pullback), sess (Asia sweep in London), box (box breakout), amd (Judas swing, opt-in)
   };
   const SESS = [['asia', 'Asia', 0, 7], ['lkz', 'London killzone', 7, 10], ['lon', 'London', 10, 12], ['nkz', 'NY killzone', 12, 15], ['npm', 'NY PM', 15, 21]];
 
@@ -240,7 +240,7 @@
         if (tradingDay(x.t, tz) !== td) continue;
         const h = new Date(x.t).getUTCHours(), key = h < 7 ? 'asia' : h < 12 ? 'london' : null;
         if (!key) continue;
-        const r = out[key] || (out[key] = { hi: -Infinity, lo: Infinity, last: 0, done: false });
+        const r = out[key] || (out[key] = { hi: -Infinity, lo: Infinity, last: 0, done: false, open: x.o });
         r.hi = Math.max(r.hi, x.h); r.lo = Math.min(r.lo, x.l); r.last = x.t;
       }
       for (const k of ['asia', 'london']) { const r = out[k]; if (r) r.done = new Date(r.last).getUTCHours() === (k === 'asia' ? 6 : 11) && ms >= r.last + 36e5; }
@@ -265,8 +265,8 @@
 
     // ---------- extra playbooks (each looks at the last closed candle only) ----------
     const PB = new Set(Array.isArray(C.PLAYBOOKS) ? C.PLAYBOOKS : String(C.PLAYBOOKS || 'smc').split(',').map(q => q.trim()));
-    const PBN = { smc: 'Sweep + CHoCH + OB', pull: 'Trend pullback', sess: 'Asia sweep in London', box: 'Box breakout' };
-    const BONUS = { pull: 'Strong close with the trend (top 40% of the candle)', sess: 'Sweep wick at least 0.3 ATR past the Asia extreme', box: 'Strong breakout candle (body 1 ATR, outer 30%)' };
+    const PBN = { smc: 'Sweep + CHoCH + OB', pull: 'Trend pullback', sess: 'Asia sweep in London', box: 'Box breakout', amd: 'Judas swing (AMD)' };
+    const BONUS = { pull: 'Strong close with the trend (top 40% of the candle)', sess: 'Sweep wick at least 0.3 ATR past the Asia extreme', box: 'Strong breakout candle (body 1 ATR, outer 30%)', amd: 'Manipulation wick at least 0.3 ATR past the Asia extreme' };
     const riskOk = (en, sl, a) => { const r = Math.abs(en - sl); return r >= 0.3 * a && r <= 4 * a; };
     // trend pullback: 1H trend and exec EMA20>EMA50, price dipped to the EMA20 and closed back with the trend
     function pullSetup(c, e20, e50, a, up, dn, i) {
@@ -283,6 +283,18 @@
       if (!as || !as.done || h < 7 || h > 9 || as.hi - as.lo < a) return null;
       if (x.l < as.lo && x.c > as.lo && x.c > x.o) { const sl = x.l - 0.1 * a; if (riskOk(x.c, sl, a)) return { dir: 'LONG', en: x.c, sl, bonus: as.lo - x.l >= 0.3 * a, lvl: as.lo }; }
       if (x.h > as.hi && x.c < as.hi && x.c < x.o) { const sl = x.h + 0.1 * a; if (riskOk(x.c, sl, a)) return { dir: 'SHORT', en: x.c, sl, bonus: x.h - as.hi >= 0.3 * a, lvl: as.hi }; }
+      return null;
+    }
+    // Judas swing / AMD (accumulation, manipulation, distribution): the Asia range is the accumulation, a sweep of one side in the
+    // London window is the manipulation, and the FIRST strong close back through the Asia open (without the other side being taken) starts the distribution.
+    // Stop beyond the manipulation extreme. It only measures this pattern; it is opt-in (PLAYBOOKS) and unproven until the walk-forward ranks it.
+    function amdSetup(c, a, as, i) {
+      const x = c[i], h = new Date(x.t).getUTCHours();
+      if (!as || !as.done || as.open == null || h < 8 || h > 11 || i < 20) return null;
+      const rng = as.hi - as.lo, body = Math.abs(x.c - x.o); if (rng < a || rng > 10 * a || body < 0.8 * a) return null;
+      const w = c.slice(i - 16, i + 1), lo = Math.min(...w.map(q => q.l)), hi = Math.max(...w.map(q => q.h));
+      if (lo < as.lo && hi <= as.hi && x.c > as.open && x.c > x.o && c[i - 1].c <= as.open) { const sl = lo - 0.1 * a; if (riskOk(x.c, sl, a)) return { dir: 'LONG', en: x.c, sl, bonus: as.lo - lo >= 0.3 * a, lvl: as.lo }; }
+      if (hi > as.hi && lo >= as.lo && x.c < as.open && x.c < x.o && c[i - 1].c >= as.open) { const sl = hi + 0.1 * a; if (riskOk(x.c, sl, a)) return { dir: 'SHORT', en: x.c, sl, bonus: hi - as.hi >= 0.3 * a, lvl: as.hi }; }
       return null;
     }
     // box breakout (Darvas style): a high that held 4+ candles, floor = lowest low since, entry on the retest of the ceiling
@@ -321,15 +333,16 @@
       const m = PB.has('smc') ? scanLong(mir(c), a, levels && levels.map(v => -v)) : null;
       if (m) found.push({ dir: 'SHORT', kind: 'smc', t: m.t, age: m.age, lvl: -m.lvl, lo: -m.hi, hi: -m.lo, en: -m.en, sl: -m.sl, tp: -m.tp, major: m.major,
         pt: m.pt, d: m.d, dOuter: m.dOuter, fvg: m.fvg ? { lo: -m.fvg.hi, hi: -m.fvg.lo } : null });
-      const n = c.length, wantPB = PB.has('pull') || PB.has('sess') || PB.has('box');
+      const n = c.length, wantPB = PB.has('pull') || PB.has('sess') || PB.has('box') || PB.has('amd');
       if (wantPB && n > 60) {
         const e20 = PB.has('pull') ? ema(cl, 20) : null, e50s = PB.has('pull') ? ema(cl, 50) : null;
-        const as = PB.has('sess') && h1 && h1.length >= 40 ? sessionRanges(h1, now.getTime(), tz || 'UTC').asia : null;
+        const as = (PB.has('sess') || PB.has('amd')) && h1 && h1.length >= 40 ? sessionRanges(h1, now.getTime(), tz || 'UTC').asia : null;
         for (const i of [n - 1, n - 2]) {
           const raw = [];
           if (PB.has('pull') && h1 && h1.length >= 40) raw.push(['pull', pullSetup(c, e20, e50s, a, up, dn, i)]);
           if (PB.has('sess')) raw.push(['sess', sessSetup(c, a, as, i)]);
           if (PB.has('box')) raw.push(['box', boxSetup(c, a, i)]);
+          if (PB.has('amd')) raw.push(['amd', amdSetup(c, a, as, i)]);
           for (const [kind, s] of raw) if (s) found.push({ dir: s.dir, kind, t: c[i].t, age: n - 1 - i, lvl: s.lvl || s.en, lo: s.en - 0.2 * a, hi: s.en + 0.2 * a,
             en: s.en, sl: s.sl, tp: s.en + 2 * (s.en - s.sl), major: false, pt: null, fvg: null, bonus: s.bonus });
         }
@@ -482,5 +495,5 @@
       prevDayLevels, equalLevels, equalGroups, internalTarget, ladder, watchText, sessionRanges, sessionRibbon, biasStack, dealingRange,
       trendOf, lastBreak, smtCheck, peerOf, killzone, riskBlock, closedRToday, openHeat, heatOf, corrOf, performance, scoreBand, comboOf, inBlackout, hmText, PBN };
   }
-  return { create, DEFAULTS, PLAYBOOK_NAMES: { smc: 'Sweep + CHoCH + OB', pull: 'Trend pullback', sess: 'Asia sweep in London', box: 'Box breakout' }, TFMS, SESS, mir, piv, ema, atr, adx, tradingDay, localParts, validTz, trendOf, lastBreak, dealingRange, smtCheck, peerOf, sessionRibbon, killzone, hmText };
+  return { create, DEFAULTS, PLAYBOOK_NAMES: { smc: 'Sweep + CHoCH + OB', pull: 'Trend pullback', sess: 'Asia sweep in London', box: 'Box breakout', amd: 'Judas swing (AMD)' }, TFMS, SESS, mir, piv, ema, atr, adx, tradingDay, localParts, validTz, trendOf, lastBreak, dealingRange, smtCheck, peerOf, sessionRibbon, killzone, hmText };
 });

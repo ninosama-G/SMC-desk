@@ -14,7 +14,7 @@ const P = {
   SAME_DIR: process.env.MAX_SAME_DIR === undefined || process.env.MAX_SAME_DIR === '' ? 2 : +process.env.MAX_SAME_DIR,
 };
 P.DAYS = +(process.env.WF_DAYS || P.TRAIN + P.TEST + 5 * P.STEP);
-const NAMES = { smc: 'Sweep + CHoCH + OB', pull: 'Trend pullback', sess: 'Session sweep', box: 'Box breakout' };
+const NAMES = { smc: 'Sweep + CHoCH + OB', pull: 'Trend pullback', sess: 'Session sweep', box: 'Box breakout', amd: 'Judas swing (AMD)' };
 
 // ---------- pure helpers (unit tested) ----------
 const sum = a => a.reduce((s, v) => s + v, 0);

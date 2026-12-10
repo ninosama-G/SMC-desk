@@ -24,6 +24,7 @@ It scans for liquidity sweeps, structure shifts and order blocks, places **simul
 - [Expectancy dashboard](#expectancy-dashboard)
 - [Bot learning](#bot-learning)
 - [Walk-forward validation](#walk-forward-validation)
+- [Judas swing (AMD)](#judas-swing-amd)
 - [Troubleshooting](#troubleshooting)
 - [Privacy and security](#privacy-and-security)
 
@@ -149,6 +150,7 @@ More types means more orders, not automatically more profit. Run the backtest an
 | `pull` | Trend pullback: 1H trend, price dips to the 15m EMA20 and closes back with the trend | close of the signal candle | beyond the dip |
 | `sess` | Asia high/low swept in the London killzone, closed back inside | close of the signal candle | beyond the sweep wick |
 | `box` | Box breakout: a high that held 4+ candles, first strong close above it | retest of the box ceiling | box floor |
+| `amd` | Judas swing (AMD, opt-in): the Asia range is swept in the London window, then the first strong close back through the Asia open | the close of that candle | beyond the sweep wick |
 
 Every type uses the same score chips, minimum score, targets, risk desk and alerts.
 
@@ -185,7 +187,7 @@ Set these in the `env:` block of `.github/workflows/scan.yml`.
 |---|---|---|
 | `SYMS` | `BTCUSDT,ETHUSDT,SOLUSDT` | Coins to watch |
 | `TFS` | `15m` | Timeframes to scan (`5m`, `15m`, `1h`) |
-| `PLAYBOOKS` | `smc,pull,sess,box` | Setup types to trade |
+| `PLAYBOOKS` | `smc,pull,sess,box` | Setup types to trade. Add `amd` to include the Judas swing |
 | `MIN` | `70` | Minimum score |
 | `BAL` | `1000` | Starting balance (display currency, no conversion) |
 | `RISK` | `1` | Percent of balance risked per order |
@@ -288,3 +290,11 @@ The History page opens with an **Expectancy** card built from your closed orders
 ## Walk-forward validation
 
 `walkforward.js` replays the same strategy code on real Binance history in rolling windows (default 180 days train, 60 days test, step 30) and tags every trade with its market regime: trending or ranging (efficiency ratio of the last 48 hourly closes, 0.30 or more is trending) and high or low volatility (last 24 hours against the recent median). It ranks each playbook by robustness: the average test result minus half the spread between windows, so a playbook that is good in every window beats one that was great once. A window only counts with 8 or more trades. It also shows how much the train period flattered each playbook, and what happens if you always follow the best playbook of the last train period. Nothing is tuned and no setting is changed. Run it from **Actions > walkforward > Run workflow** (also monthly); the report goes to the log and Telegram. It downloads 1-minute candles for about 390 days, so allow up to an hour. `node walkforward.test.js` checks the maths offline.
+
+## Judas swing (AMD)
+
+AMD stands for accumulation, manipulation, distribution (also called Power of 3). Big players tend to build the day's first move as a trap: price sits in a range (the Asia session), then makes a quick false move through one side of it to grab stops (the manipulation, often called a Judas swing), then runs the other way (the distribution). The **Judas swing (AMD)** setup type looks for that sequence and never causes it: it is detection only, on paper.
+
+A long needs all of these: the Asia range is done and not too wide, price sweeps below the Asia low inside the London window (08:00 to 11:59 UTC), the Asia high is not taken, and then a strong candle (body at least 0.8 ATR) is the first to close back above the Asia open. The stop goes just under the sweep wick and the target is 2R. A short mirrors it. It differs from **Asia sweep in London**, which triggers on the very first candle that closes back inside the range; this one waits for the larger confirmation of reclaiming the Asia open, so it fires less often.
+
+It is off by default, so nothing changes until you switch it on in Settings (Setup types, then Deploy) or add `amd` to `PLAYBOOKS` for the cloud bot. It is a pattern from trading lore, not a proven edge: run **walkforward** first. The walk-forward workflow now includes it, so its report shows whether this setup type held up across windows and regimes.

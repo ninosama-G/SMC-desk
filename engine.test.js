@@ -140,6 +140,36 @@ test('box breakout: LONG on the first strong close above a box ceiling, entry at
   assert(x && x.dir === 'LONG' && x.kind === 'box'); assert.strictEqual(x.en, 101); assert(x.sl < 99.2 && x.tp > x.en);
   assert((x.tp - x.en) / (x.en - x.sl) >= 2 - 1e-9);
 });
+// Judas swing (AMD): Asia range 99.5-100.5 opening at 100. London sweeps one side, then the first strong close back through the Asia open triggers.
+function amdChart(sign, reclaim, trigHour) {
+  const f = p => 100 + sign * (p - 100), B = (t, o, h, l, c) => sign > 0 ? bar2(t, o, h, l, c) : bar2(t, f(o), f(l), f(h), f(c));
+  const day = U(2026, 12, 7, 0, 0), h1 = [], t0 = day - 120 * 36e5, T = day + (trigHour - 1) * 36e5;
+  for (let i = 0; i < 130; i++) h1.push(B(t0 + i * 36e5, 100, 100.5, 99.5, 100.05));
+  const h1b = h1.filter(q => q.t <= day + trigHour * 36e5), c = [];
+  for (let t = day - 120 * STEP; t <= T; t += STEP) c.push(B(t, 100, 100.2, 99.8, 100.05));
+  c.push(B(T + STEP, 100, 100.05, 99.3, 99.4)); c.push(B(T + 2 * STEP, 99.4, 99.45, 99.35, 99.42));
+  c.push(reclaim ? B(T + 3 * STEP, 99.45, 100.4, 99.4, 100.35) : B(T + 3 * STEP, 99.45, 99.95, 99.4, 99.9));
+  c.push(B(T + 4 * STEP, 100.35, 100.4, 100.3, 100.38));
+  return { c, h1b, now: new Date(T + 4 * STEP) };
+}
+const amd = k => create({ PLAYBOOKS: 'amd' }).analyze(k.c, k.now, k.h1b, 'Asia/Kolkata').sig;
+test('Judas swing (AMD): LONG after the Asia low is swept, then price closes back above the Asia open', () => {
+  const x = amd(amdChart(1, true, 9));
+  assert(x && x.dir === 'LONG' && x.kind === 'amd' && x.playbook === 'Judas swing (AMD)');
+  assert(x.sl < 99.3, 'stop must sit under the manipulation wick'); assert((x.tp - x.en) / (x.en - x.sl) >= 2 - 1e-9); assert(x.sc >= 0 && x.sc <= 100);
+  assert(x.why.some(q => q.id === 'bonus' && q.hit), 'wick 0.8 past the Asia low earns the bonus chip');
+});
+test('Judas swing (AMD): SHORT mirror after the Asia high is swept, then closes back below the Asia open', () => {
+  const x = amd(amdChart(-1, true, 9));
+  assert(x && x.dir === 'SHORT' && x.kind === 'amd'); assert(x.sl > 100.7 && x.tp < x.en);
+});
+test('Judas swing (AMD): no signal without the reclaim of the Asia open, outside the window, or when not enabled', () => {
+  const nokind = k => { const x = amd(k); return !x || x.kind !== 'amd'; };
+  assert(nokind(amdChart(1, false, 9)), 'closing back inside the range is not enough; the Asia open must be reclaimed');
+  assert(nokind(amdChart(1, true, 13)), 'after the London window');
+  const k = amdChart(1, true, 9); assert.strictEqual(create({}).analyze(k.c, k.now, k.h1b, 'Asia/Kolkata').sig, null, 'off by default');
+  const s2 = create({ PLAYBOOKS: 'smc,pull,sess,box' }).analyze(k.c, k.now, k.h1b, 'Asia/Kolkata').sig; assert(!s2 || s2.kind !== 'amd');
+});
 console.log(fails ? `${fails} test(s) failed` : 'all tests passed');
 process.exit(fails ? 1 : 0);
 test('correlation-aware heat (CORR_HEAT) is off by default and counts correlated same-direction trades extra', () => {

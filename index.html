@@ -341,9 +341,9 @@ html body #deskbtn{background:linear-gradient(180deg,#316FE0,#2457C0);border:1px
   <label for="min">Minimum score to place an order: <b id="mv"></b></label><input type="range" id="min" min="50" max="100" step="5"><div class="chips qk" data-for="min"></div>
   <label>Setup types the bot may trade</label>
   <div id="pbs" class="chips" style="flex-wrap:wrap">
-    <button data-pb="smc">Sweep + CHoCH + OB</button><button data-pb="pull">Trend pullback</button><button data-pb="sess">Asia sweep in London</button><button data-pb="box">Box breakout</button>
+    <button data-pb="smc">Sweep + CHoCH + OB</button><button data-pb="pull">Trend pullback</button><button data-pb="sess">Asia sweep in London</button><button data-pb="box">Box breakout</button><button data-pb="amd">Judas swing (AMD)</button>
   </div>
-  <p class="hint">More types means more orders, not automatically more profit. Check the backtest.</p>
+  <p class="hint">More types means more orders, not automatically more profit. Judas swing (AMD) is new and off until you switch it on; run the walk-forward before trusting it.</p>
   <label for="reql">Require a key level (yesterday high/low, equal highs/lows)</label><select id="reql"><option value="on">On (stricter, fewer setups)</option><option value="off">Off (more setups)</option></select>
   <label for="htf">HTF only: block trades against the Daily or 4H trend</label><select id="htf"><option value="off">Off</option><option value="on">On</option></select>
   <label for="corrh">Correlated heat: BTC, ETH and SOL move together, so a same-direction trade on another coin uses more of the heat cap (needs a heat cap)</label><select id="corrh"><option value="off">Off</option><option value="on">On</option></select>
@@ -477,7 +477,7 @@ async function klines(sym){
 const MAX_TRADES=3;
 const numN=v=>(v===undefined||v===null||v===''||isNaN(+v))?null:+v;
 function parseBO(t){return String(t||'').split(',').map(x=>x.trim()).filter(Boolean).map(x=>{const[hm,b,a]=x.split('/');return{hm,before:b===undefined?10:+b,after:a===undefined?10:+a}})}
-const ALLPB=['smc','pull','sess','box'];
+const ALLPB=['smc','pull','sess','box'],PBALL=ALLPB.concat(['amd']); // ALLPB = on by default, amd is opt-in
 function cfgNow(){return{PLAYBOOKS:(S.pb&&S.pb.length?S.pb:ALLPB),MIN:S.min,REQUIRE_LEVEL:S.reqLevel!==false,HTF_ONLY:!!S.htfOnly,CORR_HEAT:!!S.corrHeat,DISABLED:S.offCombos||[],DAILY_LOSS_R:numN(S.dlr),MAX_HEAT_R:numN(S.heat),MAX_SAME_DIR:numN(S.sameDir)===null?2:+S.sameDir,BE_AT_R:numN(S.beR),BLACKOUTS:parseBO(S.news)}}
 var _E=null,_Ek='';
 function ENG(){const c=cfgNow(),k=JSON.stringify(c);if(!_E||k!==_Ek){_E=SMC.create(c);_Ek=k}return _E}
@@ -665,7 +665,7 @@ function renderExpect(){
       `<button data-combo="${escH(k)}" style="margin-top:4px;padding:5px 10px">${isOff?'Switch back on':'Switch off'}</button>`)}).join('');
   put($('#exp'),`<div class="r1"><h2 style="margin:0">Expectancy</h2><span class="mut" style="margin-left:auto">${N} closed trades</span></div>`
     +(N?`<div class="mut">Expectancy = average R per won or lost trade. Always read it with n. Under about 20 trades it is mostly noise. Win rate here counts breakeven exits as not won, so it can differ from the History summary below, which leaves them out.</div>`
-      +row('All trades',P.all)+tab('By setup type',P.playbook,['smc','pull','sess','box'],PN)+tab('By score band',P.band,['90+','80-89','70-79','<70'])+tab('By session',P.session,['asia','lkz','lon','nkz','npm','off'],ST)
+      +row('All trades',P.all)+tab('By setup type',P.playbook,['smc','pull','sess','box','amd'],PN)+tab('By score band',P.band,['90+','80-89','70-79','<70'])+tab('By session',P.session,['asia','lkz','lon','nkz','npm','off'],ST)
       +`<div class="mut" style="margin-top:10px">Setup type x score band, weakest first. Switching one off only stops NEW orders of that kind. Open trades keep running. It is staged: open Settings and press Deploy.</div>`+ch
       :'<div class="mut">No closed trades yet.</div>'));
 }
@@ -1001,7 +1001,7 @@ function localAnswer(q){
   return "I can explain terms like liquidity sweep, order block, structure shift, score, R and killzone, summarise your orders and results, tell you why trades are missing, and turn Trade today on or off. Add your Anthropic API key in Settings and I become a full agent that can dig into your data and chat freely.";
 }
 // ---- agent tools: the AI reads real app data; actions need a Confirm tap and never touch orders or risk ----
-const COMBO_RE=/^(smc|pull|sess|box)\|(<70|70-79|80-89|90\+)$/;
+const COMBO_RE=/^(smc|pull|sess|box|amd)\|(<70|70-79|80-89|90\+)$/;
 const TOOLS=[
  {name:'get_app_state',description:"Live snapshot: today's trade choice, balance, profit, markets and current setups, recent orders, open heat.",input_schema:{type:'object',properties:{}}},
  {name:'get_performance',description:'Closed-trade stats (n, win rate, average R, expectancy, profit factor) by setup type, score band and session.',input_schema:{type:'object',properties:{}}},
@@ -1313,7 +1313,7 @@ const SF=[
   {k:'chat',id:'chat',label:'Telegram chat ID',def:'',get:e=>e.value.trim(),fmt:v=>v||'none'},
   {k:'key',id:'akey',label:'Anthropic API key',def:'',get:e=>e.value.trim(),secret:1},
   {k:'model',id:'amodel',label:'AI model',def:'claude-sonnet-5-5',get:e=>e.value.trim()||'claude-sonnet-5-5',fmt:v=>v},
-  {k:'pb',label:'Setup types',def:ALLPB,fmt:v=>v.map(q=>({smc:'Sweep + CHoCH + OB',pull:'Trend pullback',sess:'Asia sweep',box:'Box breakout'}[q])).join(', ')},
+  {k:'pb',label:'Setup types',def:ALLPB,fmt:v=>v.map(q=>({smc:'Sweep + CHoCH + OB',pull:'Trend pullback',sess:'Asia sweep',box:'Box breakout',amd:'Judas swing (AMD)'}[q])).join(', ')},
   {k:'tz',label:'Time zone',def:'',fmt:v=>v||'Same as my phone'}
 ];
 const SFK={};SF.forEach(f=>SFK[f.k]=f);
@@ -1407,7 +1407,7 @@ $('#pg-settings').addEventListener('change',onField);
 $('#pbs').onclick=e=>{
   const b=e.target.closest&&e.target.closest('[data-pb]');if(!b)return;
   const on=new Set(D.pb);on.has(b.dataset.pb)?on.delete(b.dataset.pb):on.add(b.dataset.pb);if(!on.size)on.add('smc');
-  D.pb=ALLPB.filter(q=>on.has(q));paintPB();refreshDirty();
+  D.pb=PBALL.filter(q=>on.has(q));paintPB();refreshDirty();
 };
 $('#profiles').onclick=e=>{
   const b=e.target.closest&&e.target.closest('[data-prof]');if(!b)return;
