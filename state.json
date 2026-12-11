@@ -54,21 +54,22 @@
   }
  ],
  "started": 1793732156327,
- "tgOffset": 191395562,
+ "tgOffset": 191395714,
  "tz": "asia/kolkata",
  "askedDay": "2026-12-11",
  "today": {
   "day": "2026-12-11",
   "on": true,
-  "auto": true
+  "at": 1796955050543
  },
  "tradesPlaced": {
   "day": "2026-12-11",
   "n": 0
  },
  "gate": {
-  "day": "2026-11-13",
-  "on": true
+  "day": "2026-12-11",
+  "on": true,
+  "at": 1796955050543
  },
  "closedDay": "2026-11-13",
  "missed": [
