@@ -25,6 +25,8 @@ It scans for liquidity sweeps, structure shifts and order blocks, places **simul
 - [Bot learning](#bot-learning)
 - [Walk-forward validation](#walk-forward-validation)
 - [Judas swing (AMD)](#judas-swing-amd)
+- [Trade every day and Telegram replies](#trade-every-day-and-telegram-replies)
+- [Is the scanner really running?](#is-the-scanner-really-running)
 - [Troubleshooting](#troubleshooting)
 - [Privacy and security](#privacy-and-security)
 
@@ -188,6 +190,8 @@ Set these in the `env:` block of `.github/workflows/scan.yml`.
 | `SYMS` | `BTCUSDT,ETHUSDT,SOLUSDT` | Coins to watch |
 | `TFS` | `15m` | Timeframes to scan (`5m`, `15m`, `1h`) |
 | `PLAYBOOKS` | `smc,pull,sess,box` | Setup types to trade. Add `amd` to include the Judas swing |
+| `AUTO_TRADE_DAY` | `off` | `on` = trade every day unless you send /nahhh; no daily question is needed. Risk limits still apply |
+| `TG_RESET_WEBHOOK` | `on` | If a leftover Telegram webhook blocks replies and no Worker is linked, remove it automatically. `off` = only report it |
 | `MIN` | `70` | Minimum score |
 | `BAL` | `1000` | Starting balance (display currency, no conversion) |
 | `RISK` | `1` | Percent of balance risked per order |
@@ -298,3 +302,15 @@ AMD stands for accumulation, manipulation, distribution (also called Power of 3)
 A long needs all of these: the Asia range is done and not too wide, price sweeps below the Asia low inside the London window (08:00 to 11:59 UTC), the Asia high is not taken, and then a strong candle (body at least 0.8 ATR) is the first to close back above the Asia open. The stop goes just under the sweep wick and the target is 2R. A short mirrors it. It differs from **Asia sweep in London**, which triggers on the very first candle that closes back inside the range; this one waits for the larger confirmation of reclaiming the Asia open, so it fires less often.
 
 It is off by default, so nothing changes until you switch it on in Settings (Setup types, then Deploy) or add `amd` to `PLAYBOOKS` for the cloud bot. It is a pattern from trading lore, not a proven edge: run **walkforward** first. The walk-forward workflow now includes it, so its report shows whether this setup type held up across windows and regimes.
+
+## Trade every day and Telegram replies
+
+By default the bot asks each morning and places no new orders until you answer. Set **`AUTO_TRADE_DAY=on`** (cloud bot, in `scan.yml`) and/or switch on **Trade every day** in the app (Settings, then Deploy) and it trades every day instead; you can still skip a day with **/nahhh** or **No trade today**, and your explicit choice always wins over auto mode. Open trades and all risk limits behave as before.
+
+If your replies seem ignored, the scanner now repairs the two usual causes. If the Worker is configured but not answering, it reads Telegram directly. If a leftover Telegram webhook blocks it from reading replies and no Worker is linked, it removes the webhook once and tells you in Telegram (set `TG_RESET_WEBHOOK=off` to only report it).
+
+## Is the scanner really running?
+
+Three separate things can look like one bot. The **cloud scanner** (GitHub Actions, `scan.yml`) places the cloud book, sends the 5am question and reports to the Worker. The **phone app** has its own simulation (Orders, source **This app**), which only runs while the app is open and sends its own Telegram alerts. The **Worker** answers `/status` and `/orders` from the scanner's last report, so if the scanner stops, those answers go stale ("The scanner has not reported yet").
+
+The scanner only runs when a clock starts it: GitHub's own schedule (best effort, often late) or your Cloudflare clock. Each run is now named in the Actions list, for example `scan (worker)`, `scan (github-clock)` or `scan (manual)`. To measure it, run **Actions > clockcheck > Run workflow** (it also runs daily). It reads the last 24 hours of scan runs and sends Telegram a verdict (HEALTHY, SLOW, UNRELIABLE or NOT RUNNING), how many scans each clock started, and the longest gaps with local times.

@@ -90,7 +90,9 @@ let LAST = {};
 
 // ---------- trading day (starts at 5am in your time zone; helpers come from engine.js) ----------
 function inWindow(ms, tz) { const h = localHour(ms, tz); return h >= 5 && h < CUT; }
-const gateOn = (S, td) => !!(S.gate && S.gate.day === td && S.gate.on === true);
+const AUTO = process.env.AUTO_TRADE_DAY === 'on'; // on = trade every day unless you send /nahhh; off (default) = wait for your /today each day
+const chosen = (S, td) => !!(S.gate && S.gate.day === td && typeof S.gate.on === 'boolean');
+const gateOn = (S, td) => chosen(S, td) ? S.gate.on === true : AUTO;
 
 function marketLines() {
   return Object.entries(LAST).map(([k, v]) => {
@@ -102,7 +104,7 @@ function marketLines() {
 function statusText(S, now, td) {
   const lines = [marketLines()];
   const act = S.orders.filter(o => o.st === 'OPEN' || o.st === 'PENDING').length;
-  const day = S.gate && S.gate.day === td ? (S.gate.on ? (inWindow(now, S.tz || 'UTC') ? 'ACTIVE, placing orders' : `ON, but paused until 5am (no new orders after ${CUT}:00)`) : 'OFF, no new orders') : 'not chosen yet, no new orders';
+  const day = S.gate && S.gate.day === td ? (S.gate.on ? (inWindow(now, S.tz || 'UTC') ? 'ACTIVE, placing orders' : `ON, but paused until 5am (no new orders after ${CUT}:00)`) : 'OFF, no new orders') : (AUTO ? (inWindow(now, S.tz || 'UTC') ? 'ACTIVE automatically (trading every day, send /nahhh to skip today)' : `ON automatically, but paused until 5am (no new orders after ${CUT}:00)`) : 'not chosen yet, no new orders');
   return `Trading today: ${day}\nLast check ${new Date(now).toUTCString().slice(17, 22)} UTC.\n${lines.join('\n')}\nActive orders: ${act}\n${summary(S.orders)}`;
 }
 function ordersText(S) {
@@ -113,7 +115,8 @@ function ordersText(S) {
 }
 async function askDay(S, td) {
   S.askedDay = td;
-  await tg('Do you want me to trade today?\nTap an option, or send /today or /nahhh.\nUntil you choose, I place no new orders. Trades that are already open keep running until target or stop.',
+  await tg(AUTO ? 'Auto mode is ON: I trade every day unless you say otherwise.\nTap No trade today (or send /nahhh) if you want me to skip today. Open trades keep running either way.'
+    : 'Do you want me to trade today?\nTap an option, or send /today or /nahhh.\nUntil you choose, I place no new orders. Trades that are already open keep running until target or stop.',
     { reply_markup: { inline_keyboard: [[{ text: '/today  Trade today', callback_data: 'today' }], [{ text: '/nahhh  No trade today', callback_data: 'nahhh' }]] } });
 }
 async function choose(S, on) {
@@ -125,14 +128,24 @@ async function choose(S, on) {
   const open = S.orders.filter(o => o.st === 'OPEN').length;
   await tg('No trading today. I will not place new orders.' + (pend.length ? ` Cancelled ${pend.length} order${pend.length > 1 ? 's' : ''} that had not filled.` : '') + (open ? ` ${open} open trade${open > 1 ? 's' : ''} keep running until target or stop.` : ''));
 }
-async function commands(S) {
+async function webhookRepair(S, d, workerSet) {
+  const td = tradingDay(Date.now(), S.tz || 'UTC');
+  if (S.webhookNote === td) return; S.webhookNote = td;
+  let info = {}; try { info = (await (await fetch(`https://api.telegram.org/bot${TG}/getWebhookInfo`)).json()).result || {}; } catch (e) {}
+  if (!info.url) { await tg('I cannot read your replies: Telegram says another program is also reading this bot (' + String(d.description || '').slice(0, 120) + '). Stop the other copy of the bot, then your replies will work.'); return; }
+  let host = ''; try { host = new URL(info.url).host; } catch (e) {}
+  if (process.env.TG_RESET_WEBHOOK === 'off') { await tg(`I cannot read your replies because a webhook (${host}) is set on this bot. Remove it, or set TG_RESET_WEBHOOK to on.`); return; }
+  const ok = (await (await fetch(`https://api.telegram.org/bot${TG}/deleteWebhook`)).json()).ok;
+  await tg(ok ? `Fixed: your replies were not reaching me because a webhook (${host}) was set on this bot${workerSet ? ' and the Worker was not answering' : ' and no Worker is linked here'}. I removed it, so /today and the buttons now work (answered within about 5 to 15 minutes). If you want instant replies later, set up the Worker, then set WORKER_URL and WORKER_KEY.` : `I could not remove the webhook (${host}). Remove it by hand, then your replies will work.`);
+}
+async function commands(S, workerSet) {
   const want = { status: false, orders: false };
   if (!TG || !CHAT) return want;
   try {
     const first = S.tgOffset === undefined;
     const q = new URLSearchParams({ offset: String(S.tgOffset || 0), timeout: '0', allowed_updates: JSON.stringify(['message', 'callback_query']) });
     const d = await (await fetch(`https://api.telegram.org/bot${TG}/getUpdates?${q}`)).json();
-    if (!d.ok) { console.log('getUpdates error', d.description); return want; }
+    if (!d.ok) { console.log('getUpdates error', d.description); if (d.error_code === 409) await webhookRepair(S, d, workerSet); return want; }
     for (const u of d.result) {
       S.tgOffset = u.update_id + 1;
       if (first) continue; // skip messages from before the bot could reply
@@ -191,7 +204,7 @@ async function main() {
   }
 
   // 0) read your Telegram choices first
-  const want = WURL ? { status: false, orders: false } : await commands(S); // with the Worker, Telegram talks to the Worker instead
+  const want = WURL && wGate ? { status: false, orders: false } : await commands(S, !!WURL); // a working Worker handles Telegram itself; if it is unset or not answering, read Telegram directly
   const td = tradingDay(now, S.tz);
   if (wGate) S.gate = { day: wGate.day, on: wGate.on, at: wGate.at };
   if (S.askedDay !== td && !(S.gate && S.gate.day === td && typeof S.gate.on === 'boolean')) await askDay(S, td);
@@ -208,7 +221,7 @@ async function main() {
     S.closedDay = td;
     await tg(`Trading window closed for today (after ${CUT}:00 your time). I will place no new orders until 5am. Trades that are already open keep running until target or stop, and I will message you when they finish.`);
   }
-  S.today = { day: td, on: S.gate && S.gate.day === td ? S.gate.on : null, at: S.gate && S.gate.day === td ? S.gate.at : undefined };
+  S.today = { day: td, on: chosen(S, td) ? S.gate.on : (AUTO ? true : null), at: chosen(S, td) ? S.gate.at : undefined, auto: AUTO && !chosen(S, td) ? true : undefined };
 
   // 1) look for setups; place orders only on days you switched on
   LAST = {};
