@@ -15,3 +15,4 @@ jobs:
           node-version: 20
       - run: node engine.test.js
       - run: node walkforward.test.js
+      - run: node clockcheck.test.js
