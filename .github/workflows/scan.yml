@@ -1,4 +1,5 @@
 name: scan
+run-name: scan (${{ github.event_name == 'schedule' && 'github-clock' || inputs.source || 'manual' }})  # shows in the Actions list which clock started each run
 
 # Cloud paper book. Runs scanner.js every 5 minutes, saves state.json, sends Telegram alerts.
 # GitHub may delay scheduled runs by a few minutes; that is normal.
@@ -43,6 +44,7 @@ jobs:
           # DAILY_LOSS_R: '3'
           # MAX_HEAT_R: '3'
           # DISABLED_COMBOS: 'box|70-79'   # switch off a setup type + score band (see the app History page)
+          AUTO_TRADE_DAY: 'on'   # trade every day unless you send /nahhh. Set to 'off' (or delete the line) to be asked each morning again
           # CORR_HEAT: 'on'   # correlated same-direction trades (BTC/ETH/SOL) count extra against MAX_HEAT_R
           # BE_AT_R: '1'
           # HTF_ONLY: 'on'
