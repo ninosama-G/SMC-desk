@@ -54,13 +54,13 @@
   }
  ],
  "started": 1793732156327,
- "tgOffset": 191395714,
+ "tgOffset": 191395715,
  "tz": "asia/kolkata",
  "askedDay": "2026-12-11",
  "today": {
   "day": "2026-12-11",
   "on": true,
-  "at": 1796955050543
+  "at": 1797003990964
  },
  "tradesPlaced": {
   "day": "2026-12-11",
@@ -69,9 +69,9 @@
  "gate": {
   "day": "2026-12-11",
   "on": true,
-  "at": 1796955050543
+  "at": 1797003990964
  },
- "closedDay": "2026-11-13",
+ "closedDay": "2026-12-11",
  "missed": [
   "BTCUSDT|15m|SHORT|1796460300000"
  ],
