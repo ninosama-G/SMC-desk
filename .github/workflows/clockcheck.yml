@@ -1,0 +1,24 @@
+name: clockcheck
+run-name: clockcheck
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '30 2 * * *'   # daily, about 08:00 India time
+permissions:
+  contents: read
+  actions: read
+jobs:
+  clockcheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node clockcheck.test.js
+      - run: node clockcheck.js
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT: ${{ secrets.TG_CHAT }}
