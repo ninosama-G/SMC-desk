@@ -56,14 +56,14 @@
  "started": 1793732156327,
  "tgOffset": 191395715,
  "tz": "asia/kolkata",
- "askedDay": "2026-12-11",
+ "askedDay": "2026-12-12",
  "today": {
-  "day": "2026-12-11",
+  "day": "2026-12-12",
   "on": true,
-  "at": 1797003990964
+  "auto": true
  },
  "tradesPlaced": {
-  "day": "2026-12-11",
+  "day": "2026-12-12",
   "n": 0
  },
  "gate": {
