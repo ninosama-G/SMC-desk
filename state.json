@@ -1,6 +1,24 @@
 {
  "orders": [
   {
+   "id": "BTCUSDT|15m|SHORT|1797400800000",
+   "sym": "BTCUSDT",
+   "tf": "15m",
+   "dir": "SHORT",
+   "en": 44730.2,
+   "sl": 45087.94307142857,
+   "tp": 44014.71385714285,
+   "rr": 2,
+   "sc": 90,
+   "risk": 10,
+   "created": 1797403271560,
+   "chk": 1797403271560,
+   "st": "PENDING",
+   "session": "asia",
+   "kind": "pull",
+   "scoreWhy": "base:45 trend:15 bonus:10 adx:10 pd:10"
+  },
+  {
    "id": "SOLUSDT|15m|SHORT|1794114900000",
    "sym": "SOLUSDT",
    "tf": "15m",
@@ -56,15 +74,15 @@
  "started": 1793732156327,
  "tgOffset": 191395715,
  "tz": "asia/kolkata",
- "askedDay": "2026-12-15",
+ "askedDay": "2026-12-16",
  "today": {
-  "day": "2026-12-15",
+  "day": "2026-12-16",
   "on": true,
   "auto": true
  },
  "tradesPlaced": {
-  "day": "2026-12-15",
-  "n": 0
+  "day": "2026-12-16",
+  "n": 1
  },
  "gate": {
   "day": "2026-12-11",
