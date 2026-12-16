@@ -12,11 +12,12 @@
    "sc": 90,
    "risk": 10,
    "created": 1797403271560,
-   "chk": 1797403271560,
-   "st": "PENDING",
+   "chk": 1797442620000,
+   "st": "CANCELLED",
    "session": "asia",
    "kind": "pull",
-   "scoreWhy": "base:45 trend:15 bonus:10 adx:10 pd:10"
+   "scoreWhy": "base:45 trend:15 bonus:10 adx:10 pd:10",
+   "closeT": 1797404760000
   },
   {
    "id": "SOLUSDT|15m|SHORT|1794114900000",
@@ -89,7 +90,7 @@
   "on": true,
   "at": 1797003990964
  },
- "closedDay": "2026-12-14",
+ "closedDay": "2026-12-16",
  "missed": [
   "BTCUSDT|15m|SHORT|1796460300000"
  ],
