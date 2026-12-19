@@ -94,5 +94,15 @@
  "missed": [
   "BTCUSDT|15m|SHORT|1796460300000"
  ],
- "webhookNote": "2026-12-19"
+ "webhookNote": "2026-12-19",
+ "learn": {
+  "updated": 1797703218664,
+  "closedInWindow": 2,
+  "windowDays": 45,
+  "minN": 20,
+  "blocks": [],
+  "log": [],
+  "seedMade": 0,
+  "seedTrades": 0
+ }
 }
