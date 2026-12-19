@@ -134,6 +134,7 @@ async function webhookRepair(S, d, workerSet) {
   let info = {}; try { info = (await (await fetch(`https://api.telegram.org/bot${TG}/getWebhookInfo`)).json()).result || {}; } catch (e) {}
   if (!info.url) { await tg('I cannot read your replies: Telegram says another program is also reading this bot (' + String(d.description || '').slice(0, 120) + '). Stop the other copy of the bot, then your replies will work.'); return; }
   let host = ''; try { host = new URL(info.url).host; } catch (e) {}
+  if (!workerSet && /\.workers\.dev$/i.test(host)) { await tg(`Your Cloudflare Worker (${host}) is linked to this bot, but the scanner does not know about it yet, so it cannot share your /today choice or send it status. I left the link in place. In GitHub, open Settings, Secrets and variables, Actions and add WORKER_URL (https://${host}) and WORKER_KEY (the same key as in Cloudflare).`); return; } // never delete a Worker webhook
   if (workerSet) { await tg(`Your Worker is set up but did not answer the scanner just now, so I left its Telegram link (${host}) in place. Your replies are held by Telegram and arrive as soon as it answers again. If /today stays slow, open the app: Settings, Bot connection, Test.`); return; } // never delete the Worker's own webhook
   if (process.env.TG_RESET_WEBHOOK === 'off') { await tg(`I cannot read your replies because a webhook (${host}) is set on this bot. Remove it, or set TG_RESET_WEBHOOK to on.`); return; }
   const ok = (await (await fetch(`https://api.telegram.org/bot${TG}/deleteWebhook`)).json()).ok;
