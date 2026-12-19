@@ -97,6 +97,7 @@ button.danger{background:var(--short);color:#2b0707;border-color:var(--short)}
 .sec label b{color:var(--tx)}
 .sec button{align-self:flex-start}
 .hint{color:var(--mut);font-size:11.5px;margin:0}
+.warn[hidden]{display:none}
 .profiles{display:grid;gap:8px;margin-top:6px}
 .profiles button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:11px 14px;min-height:58px;width:100%}
 .profiles button b{font-size:15px}.profiles button span{font-size:12px;color:var(--mut);font-weight:400}
@@ -337,7 +338,7 @@ html body #deskbtn{background:linear-gradient(180deg,#316FE0,#2457C0);border:1px
 <section class="card sec" id="sec-rules">
   <h2>Risk rules</h2>
   <div class="mut">These only stop NEW paper orders. Open trades always keep running.</div>
-  <label for="risk">Risk per order (% of balance)</label><input id="risk" type="number" step="0.1" min="0.1" inputmode="decimal"><div class="chips qk" data-for="risk"></div><p class="hint" id="riskamt"></p>
+  <label for="risk">Risk per order (% of balance)</label><input id="risk" type="number" step="0.1" min="0.1" inputmode="decimal"><div class="chips qk" data-for="risk"></div><p class="hint" id="riskamt"></p><div class="warn" id="riskwarn" hidden></div>
   <label for="min">Minimum score to place an order: <b id="mv"></b></label><input type="range" id="min" min="50" max="100" step="5"><div class="chips qk" data-for="min"></div>
   <label>Setup types the bot may trade</label>
   <div id="pbs" class="chips" style="flex-wrap:wrap">
@@ -374,8 +375,11 @@ html body #deskbtn{background:linear-gradient(180deg,#316FE0,#2457C0);border:1px
   <h2>Bot and alerts</h2>
   <div class="mut" id="wmsg">With the worker filled in, Trade today and No trade today in the app also change the bot.</div>
   <label for="wurl">Worker address</label><input id="wurl" placeholder="https://smc-bot.yourname.workers.dev" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="warn" id="wwarn" hidden></div>
   <label for="wkey">Worker key (the SECRET you saved in Cloudflare)</label><input id="wkey" type="password" autocomplete="off">
   <button id="tzpush">Send my time zone to the bot now</button>
+  <button id="wtest">Test bot connection</button>
+  <div class="mut" id="wstat" style="white-space:pre-line"></div>
   <label for="tg">Telegram bot token (optional)</label><input id="tg" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
   <label for="chat">Telegram chat ID</label><input id="chat" inputmode="numeric" autocomplete="off">
   <p class="hint">Keys and tokens stay on this phone. The review screen never shows them.</p>
@@ -409,6 +413,16 @@ html body #deskbtn{background:linear-gradient(180deg,#316FE0,#2457C0);border:1px
 <section class="card sec" id="sec-learn">
   <h2>Bot learning</h2>
   <div id="lrn" class="mut">Loading...</div>
+</section>
+
+<section class="card sec" id="sec-backup">
+  <h2>Backup and restore</h2>
+  <div class="mut">Your orders and settings live in this phone's browser. If it is cleared they are lost, so keep a backup. Keys and tokens are never included.</div>
+  <div class="mut" id="bkmsg" style="white-space:pre-line"></div>
+  <button id="bkcopy">Copy backup</button>
+  <button id="bkrestore">Restore from backup text</button>
+  <button id="bkcloud">Save to the bot cloud now</button>
+  <button id="bkfromcloud">Restore from the bot cloud</button>
 </section>
 
 <section class="card sec" id="sec-tools">
@@ -451,7 +465,9 @@ const TF={'5m':3e5,'15m':9e5,'1h':36e5};
 const S={tf:'15m',min:70,tg:'',chat:'',bal:1000,risk:1,orders:[],key:'',model:'claude-sonnet-5-5',persona:'friend',voice:'',rate:1,pitch:1,speak:true,hands:false,len:'normal',hum:'some',tough:'balanced',energy:'normal',uname:'',src:'app',tab:'active',cutoff:21,gate:{day:'',on:null,manual:false}},R={};
 try{Object.assign(S,JSON.parse(localStorage.getItem('smcdesk')||'{}'))}catch(e){}
 if(!S.srcV2){S.src='cloud';S.srcV2=1} // the cloud bot runs 24/7, so show it first
-const save=()=>{try{localStorage.setItem('smcdesk',JSON.stringify(S))}catch(e){}};
+var SAVEFAIL=false;
+const save=()=>{try{localStorage.setItem('smcdesk',JSON.stringify(S));SAVEFAIL=false}catch(e){SAVEFAIL=true}};
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){} // ask the browser not to clear this app's saved history
 const fx=v=>v.toFixed(v>1000?1:v>10?2:4);
 // display currency: amounts are in the same currency as your starting balance (no exchange-rate conversion)
 const CURS=[['USD','US dollar'],['INR','Indian rupee'],['EUR','Euro'],['GBP','British pound'],['AED','UAE dirham'],['SAR','Saudi riyal'],['JPY','Japanese yen'],['AUD','Australian dollar'],['CAD','Canadian dollar'],['SGD','Singapore dollar'],['PHP','Philippine peso'],['PKR','Pakistani rupee'],['BDT','Bangladeshi taka'],['NGN','Nigerian naira'],['ZAR','South African rand'],['BRL','Brazilian real'],['TRY','Turkish lira'],['IDR','Indonesian rupiah'],['KRW','South Korean won'],['CHF','Swiss franc']];
@@ -909,7 +925,7 @@ window.addEventListener('resize',()=>{try{drawChart()}catch(e){}});
 const K={},WSH=['data-stream.binance.vision','stream.binance.com:9443','stream.binance.us:9443'];
 let ws=null,wsOk=false,retry=0,lastA={},rt=0;
 var everLive=false;
-function setLive(on){if(on)everLive=true;$('#upd').innerHTML=on?'<span class="pos">● Live</span>':(everLive?'<span class="neg">● Reconnecting</span>':'<span class="mut">● Connecting...</span>')}
+function setLive(on){if(on)everLive=true;$('#upd').innerHTML=on?'<span class="pos" title="Live price feed. The cloud bot keeps scanning when the app is closed.">● Prices live</span>':(everLive?'<span class="neg" title="Live price feed only. The cloud bot keeps scanning.">● Prices reconnecting</span>':'<span class="mut">● Connecting...</span>')}
 function draw(){if(rt)return;rt=setTimeout(()=>{rt=0;render()},400)}
 async function loadAll(){
   for(const s of SYMS){try{K[s]=await klines(s);await getH1(s);await getHTF(s)}catch(e){if(!K[s])R[s]={err:e.message}}}
@@ -1179,12 +1195,12 @@ function setGate(on,manual,at){
   S.gate={day:tday(),on:on,manual:!!manual,at:at||Date.now()};
   if(!on)S.orders.forEach(o=>{if(o.st==='PENDING'){o.st='CANCELLED';o.closeT=Date.now()}});
   save();renderGate();render();
-  if(manual&&S.wurl&&S.wkey)callBot('/setgate?on='+(on?'true':'false')).catch(()=>{}); // keep the bot in step
+  if(manual&&wOK())callBot('/setgate?on='+(on?'true':'false')).catch(()=>{}); // keep the bot in step
 }
 function renderGate(){
   const g=S.gate&&S.gate.day===tday()?S.gate.on:null,auto=g===null&&!!S.autoDay,el=$('#gate');
   const h=`<div class="r1"><b>Trading today</b><span class="pill ${g===true||auto?'LONG':g===false?'SHORT':''}" style="${g===null&&!auto?'background:var(--line);color:var(--tx)':''}">${g===true?'ON':g===false?'OFF':auto?'AUTO ON':'NOT CHOSEN'}</span></div>`
-    +`<div class="mut" style="margin:6px 0 10px">${gateTxt()}. Open trades keep running either way. The day resets at 5am.${S.wurl&&S.wkey?'':'<br>Telegram answers reach this app within about 15 minutes. Add the Worker address in Settings for instant sync.'}</div>`
+    +`<div class="mut" style="margin:6px 0 10px">${gateTxt()}. Open trades keep running either way. The day resets at 5am.${wOK()?(BOTLINE?'<br>'+escH(BOTLINE):''):'<br>Telegram answers reach this app within about 15 minutes. Add the Worker address in Settings for instant sync.'}</div>`
     +`<div class="bar" style="margin:0"><button class="${g===true?'go':''}" id="gon">Trade today</button><button class="${g===false?'go':''}" id="goff">No trade today</button></div>`;
   if(el.dataset.h===h)return;
   el.dataset.h=h;el.innerHTML=h;
@@ -1194,10 +1210,11 @@ function renderGate(){
 function keepLocal(on,at){const g=S.gate;if(!g||g.day!==tday())return false;if(g.on===on)return true;return !!g.manual&&!(at&&at>(g.at||0))}
 // follow the Telegram bot choice for today (a newer Telegram answer beats an older tap in the app)
 async function syncBot(){
-  if(S.wurl&&S.wkey){ // ask the worker directly: a choice made in Telegram shows up at once, no waiting for the next scan
+  if(wOK()){ // ask the worker directly: a choice made in Telegram shows up at once, no waiting for the next scan
     try{
       const wr=await fetch(S.wurl.replace(/\/$/,'')+'/gate?key='+encodeURIComponent(S.wkey),{cache:'no-store'}),g=await wr.json();
       if(g&&g.tz){BOTTZ=g.tz;tzInfo()}
+      botLine();
       if(g&&typeof g.on==='boolean'&&g.day===tday()&&!keepLocal(g.on,g.at))setGate(g.on,false,g.at);
     }catch(e){}
   }
@@ -1257,7 +1274,7 @@ function tzInfo(){
 }
 function setTz(z){
   S.tz=z;save();render();renderGate();tzInfo();
-  if(S.wurl&&S.wkey){                                   // connected to the bot: change its time zone too, no extra button needed
+  if(wOK()){                                   // connected to the bot: change its time zone too, no extra button needed
     $('#wmsg').textContent='Updating the bot...';
     callBot('/tz?set='+encodeURIComponent(effTz())).then(j=>{BOTTZ=j.tz;$('#wmsg').textContent='The bot now uses '+j.tz+'. It applies from its next scan.';tzInfo()}).catch(e=>{$('#wmsg').textContent='The app changed, but the bot did not: '+e.message})
   }
@@ -1269,6 +1286,7 @@ $('#wurl').value=S.wurl||'';$('#wkey').value=S.wkey||'';
 $('#wkey').onchange=e=>{S.wkey=e.target.value.trim();save()};
 async function callBot(path){
   if(!S.wurl||!S.wkey)throw new Error('Enter the Worker address and key first');
+  {const wp=wurlProblem(S.wurl);if(wp)throw new Error(wp)}
   const r=await fetch(S.wurl.replace(/\/$/,'')+path+(path.indexOf('?')>=0?'&':'?')+'key='+encodeURIComponent(S.wkey));
   const j=await r.json();if(!j.ok)throw new Error(j.error||('HTTP '+r.status));return j;
 }
@@ -1278,6 +1296,96 @@ $('#tzpush').onclick=async()=>{
   catch(e){$('#wmsg').textContent='Could not set it: '+e.message}
 };
 tzInfo();
+// ---- Worker address check, bot connection test, backup and restore ----
+var BOTLINE='';
+function wurlProblem(v){
+  v=String(v||'').trim();if(!v)return '';
+  let u;try{u=new URL(v)}catch(e){return 'That is not a web address. It should look like https://smc-clock.yourname.workers.dev'}
+  if(u.protocol!=='https:')return 'The Worker address must start with https://';
+  if(/\.github\.io$/i.test(u.hostname)||u.hostname===location.hostname)return 'That is this app\'s own address (GitHub Pages), not the Worker. Telegram messages cannot be answered there. Use the address Cloudflare shows for your Worker, ending in .workers.dev';
+  return '';
+}
+function wOK(){return !!(S.wurl&&S.wkey)&&!wurlProblem(S.wurl)}
+function showWwarn(){const p=wurlProblem($('#wurl').value),el=$('#wwarn');el.hidden=!p;el.textContent=p}
+$('#wurl').addEventListener('input',showWwarn);showWwarn();
+if(wurlProblem(S.wurl)){$('#wmsg').textContent='The saved Worker address is wrong, so the bot connection is switched off. Fix it below.'}
+async function botLine(){
+  try{
+    const j=await callBot('/status'),a=j.scan?j.scan.ageMin:null;
+    BOTLINE='Cloud scanner: '+(a===null?'has not reported yet':'last ran '+a+' min ago'+(a>15?' (late)':''))+(j.webhook&&j.webhook.matches?'':'. Telegram link needs fixing: Settings, Test bot connection')+'.';
+  }catch(e){BOTLINE='Bot connection problem: '+e.message}
+  renderGate();
+}
+async function botTest(){
+  const out=$('#wstat');out.textContent='Testing...';
+  const wp=wurlProblem(S.wurl);if(wp){out.textContent=wp;return}
+  if(!S.wurl||!S.wkey){out.textContent='Fill in the Worker address and key, press Deploy, then test.';return}
+  const base=S.wurl.replace(/\/$/,'');
+  try{const p=await(await fetch(base+'/ping',{cache:'no-store'})).json();if(!p||p.worker!=='smc-desk')throw 0}
+  catch(e){out.textContent='Nothing answers like the Worker at that address. In Cloudflare open Workers, your Worker, and copy the .workers.dev link.';return}
+  let j;try{j=await callBot('/status')}catch(e){out.textContent='The Worker answered but refused the key ('+e.message+'). Use the same WORKER_KEY secret you saved in Cloudflare.';return}
+  const L=[];
+  if(j.webhook.matches)L.push('Telegram: linked, replies are instant.');
+  else{try{const s=await callBot('/setup');L.push('Telegram: was not linked. Linked it just now ('+s.telegram+').')}catch(e){L.push('Telegram: not linked. '+e.message)}}
+  if(j.webhook.lastError)L.push('Telegram last error: '+j.webhook.lastError);
+  L.push(j.clock?(j.clock.ok?'Clock: started a scan '+j.clock.ageMin+' min ago.':'Clock problem: '+j.clock.hint):'Clock: has not run yet. Add the Cron Trigger */5 * * * * to the Worker.');
+  L.push(j.scan?'Scanner: reported '+j.scan.ageMin+' min ago.':'Scanner: has not reported yet.');
+  out.textContent=L.join('\n');botLine();
+}
+$('#wtest').onclick=botTest;
+// backup: orders and settings, never keys or tokens
+const NOBK=['key','tg','wkey'];
+function backupObj(){const o={};for(const k of Object.keys(S))if(NOBK.indexOf(k)<0)o[k]=S[k];return o}
+const backupText=()=>JSON.stringify({app:'smc-desk',v:1,at:Date.now(),data:backupObj()});
+function applyBackup(txt){
+  let b;try{b=JSON.parse(txt)}catch(e){throw new Error('That is not a backup. Paste the whole text you copied.')}
+  if(!b||b.app!=='smc-desk'||!b.data||!Array.isArray(b.data.orders))throw new Error('That text is not an SMC Desk backup.');
+  const keep={};for(const k of NOBK)keep[k]=S[k];
+  Object.assign(S,b.data,keep);save();
+  if(SAVEFAIL)throw new Error('This browser would not save it. Open the app in your normal browser, not private mode.');
+  location.reload();
+}
+function bkInfo(){
+  const n=(S.orders||[]).length;
+  $('#bkmsg').textContent=(SAVEFAIL?'Warning: this browser is blocking saving, so history will be lost when the app closes.\n':'')+n+' orders saved in this app.'+(S.lastCloudBk?'\nLast cloud backup: '+new Date(S.lastCloudBk).toLocaleString()+'.':'');
+}
+bkInfo();
+$('#bkcopy').onclick=async()=>{
+  const t=backupText();
+  try{await navigator.clipboard.writeText(t);toast('Backup copied. Paste it into a note or send it to yourself.');return}catch(e){}
+  await sheet('Backup','<div class="mut">Copy all of this text and keep it safe.</div><textarea id="bkout" readonly rows="8" style="width:100%">'+escH(t)+'</textarea>','Done');
+};
+$('#bkrestore').onclick=async()=>{
+  const ok=await sheet('Restore backup','<div class="mut">Paste the backup text. This replaces the orders and settings in this app. Your keys stay as they are.</div><textarea id="bkin" rows="8" style="width:100%" placeholder="Paste here"></textarea>','Restore',true);
+  if(!ok)return;try{applyBackup($('#bkin').value.trim())}catch(e){toast(e.message)}
+};
+async function cloudSave(quiet){
+  if(!wOK()){if(!quiet)toast('Connect the Worker first (Settings, Bot and alerts).');return false}
+  try{
+    const r=await fetch(S.wurl.replace(/\/$/,'')+'/backup?key='+encodeURIComponent(S.wkey),{method:'POST',headers:{'content-type':'text/plain'},body:backupText()});
+    const j=await r.json();if(!j.ok)throw new Error(j.error||('HTTP '+r.status));
+    S.lastCloudBk=Date.now();save();bkInfo();if(!quiet)toast('Saved to the bot cloud.');return true;
+  }catch(e){if(!quiet)toast('Cloud backup failed: '+e.message);return false}
+}
+async function cloudGet(){const j=await callBot('/backup');return j.empty?null:j}
+async function offerCloudRestore(){
+  try{
+    const j=await cloudGet();if(!j||!j.data||!Array.isArray(j.data.orders)||!j.data.orders.length)return;
+    const ok=await sheet('Restore your history?','<div class="mut">Found a bot cloud backup from '+escH(new Date(j.at).toLocaleString())+' with '+j.data.orders.length+' orders. This app has none.</div>','Restore');
+    if(ok)applyBackup(JSON.stringify({app:'smc-desk',data:j.data}));
+  }catch(e){}
+}
+$('#bkcloud').onclick=()=>cloudSave(false);
+$('#bkfromcloud').onclick=async()=>{
+  try{
+    const j=await cloudGet();if(!j){toast('No cloud backup yet.');return}
+    const ok=await sheet('Restore from the bot cloud?','<div class="mut">Backup from '+escH(new Date(j.at).toLocaleString())+' with '+(j.data.orders||[]).length+' orders. This replaces the orders and settings in this app.</div>','Restore',true);
+    if(ok)applyBackup(JSON.stringify({app:'smc-desk',data:j.data}));
+  }catch(e){toast(e.message)}
+};
+let _lastBk='';
+setInterval(()=>{if(!wOK())return;const t=JSON.stringify(backupObj());if(t!==_lastBk){_lastBk=t;cloudSave(true)}},10*60*1000); // quiet automatic cloud backup while the app is open
+if(wOK())setTimeout(()=>{_lastBk=JSON.stringify(backupObj());if(!S.orders.length)offerCloudRestore()},4000);
 // ---- settings: edit a draft, review it, deploy it ----
 const escH=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast._t);toast._t=setTimeout(()=>e.classList.remove('on'),2400)}
@@ -1362,6 +1470,7 @@ function paintQuick(){
     if(!box.firstChild)box.innerHTML=QUICK[k].map(([v,l])=>`<button data-v="${escH(v)}">${l}</button>`).join('');
     box.querySelectorAll('button').forEach(b=>b.classList.toggle('on',nz(D[k])===nz(b.dataset.v)));
   });
+  const rw=$('#riskwarn');if(rw){rw.hidden=!(D.risk>2);rw.textContent=D.risk>2?'Risk above 2% per order is aggressive: '+(Math.floor(100/D.risk))+' losses in a row would wipe out the paper balance. Balanced (1%) is the safer start.':''}
   const per=D.bal*D.risk/100;
   $('#riskamt').textContent=`About ${money(per)} lost when an order is stopped out, about ${money(per*2)} gained at 2R.`+(D.dlr!==''?` New orders pause after roughly ${money(per*D.dlr)} lost in a day.`:'');
 }
@@ -1435,6 +1544,8 @@ function reviewHtml(d){
 }
 async function openReview(){
   const d=diffs();if(!d.length){refreshDirty();return}
+  const wp=d.some(x=>x.f.k==='wurl')?wurlProblem(D.wurl):'';
+  if(wp){await sheet('Check the Worker address','<div class="warn">'+escH(wp)+'</div>','OK');return}
   const ok=await sheet('Deploy '+d.length+(d.length===1?' change?':' changes?'),'<div class="mut" style="margin-bottom:6px">Check each line. Nothing is applied until you confirm.</div>'+reviewHtml(d),'Confirm and deploy');
   if(ok)deploy(d)
 }
@@ -1450,6 +1561,7 @@ function deploy(d){
   if(recompute)loadAll();
   loadDraft();
   toast('Deployed '+d.length+(d.length===1?' change':' changes'));
+  if((keys.has('wurl')||keys.has('wkey'))&&wOK()){syncBot();if(!S.orders.length)offerCloudRestore()}
 }
 $('#ddep').onclick=openReview;
 $('#ddisc').onclick=()=>{loadDraft();tzInfo();toast('Draft discarded')};

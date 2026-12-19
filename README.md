@@ -61,7 +61,7 @@ flowchart LR
 |---|---|---|
 | **GitHub Pages** | `index.html`, the phone app | Home, History, Ask and Settings. Runs its own paper book while it is open. |
 | **GitHub Actions** | `scan.yml` runs `scanner.js` every 5 minutes | The cloud paper book. Saves `state.json` and sends Telegram alerts. |
-| **Cloudflare Worker** | Separate project, not in this repo | Answers Telegram commands and holds your "trade today" choice. The scanner asks it (`GET /gate`) and reports to it (`POST /report`). The app can also call `/setgate` and `/tz`. |
+| **Cloudflare Worker** | `worker/worker.js`, pasted into Cloudflare (steps in `worker/SETUP.md`) | Answers Telegram commands instantly, starts the scan every 5 minutes (the clock), keeps your history backup, and holds your "trade today" choice. The scanner asks it (`GET /gate`) and reports to it (`POST /report`). The app can also call `/setgate` and `/tz`. |
 | **Telegram** | Your bot | Alerts and commands. |
 
 The scanner never reads Telegram itself when `WORKER_URL` is set. `state.json` is public, so never put secrets in it.
@@ -306,6 +306,10 @@ It is off by default, so nothing changes until you switch it on in Settings (Set
 ## Trade every day and Telegram replies
 
 By default the bot asks each morning and places no new orders until you answer. Set **`AUTO_TRADE_DAY=on`** (cloud bot, in `scan.yml`) and/or switch on **Trade every day** in the app (Settings, then Deploy) and it trades every day instead; you can still skip a day with **/nahhh** or **No trade today**, and your explicit choice always wins over auto mode. Open trades and all risk limits behave as before.
+
+**Instant replies need the Worker.** Without it, Telegram is read only when a scan runs (every 5 to 15 minutes, often late). With it, Telegram talks to the Worker directly. The Worker address is the `.workers.dev` link Cloudflare gives you, never the GitHub Pages address of the app. In the app, **Settings, Bot and alerts, Test bot connection** checks the address, key, Telegram link, clock and scanner in one tap. The scanner never deletes the Worker's Telegram link.
+
+**History disappeared?** The app keeps orders and settings in the phone browser's storage, which Android or Telegram can clear. Use **Settings, Backup and restore** (copy a backup, or save it to the bot cloud, which also happens automatically every 10 minutes while the app is open). Keys and tokens are never backed up.
 
 If your replies seem ignored, the scanner now repairs the two usual causes. If the Worker is configured but not answering, it reads Telegram directly. If a leftover Telegram webhook blocks it from reading replies and no Worker is linked, it removes the webhook once and tells you in Telegram (set `TG_RESET_WEBHOOK=off` to only report it).
 
