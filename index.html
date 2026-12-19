@@ -1576,6 +1576,8 @@ $('#test').onclick=()=>{notify('Test alert','Alerts are working.')};
   fetch('learned.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(L=>{
     const row=a=>a.length?a.slice(0,4).map(x=>`${escH(x.bucket)} (${x.n} orders, ${Math.round(x.winRate*100)}% wins)`).join('; '):'none yet';
     $('#lrn').innerHTML=`Learned from <b>${L.closedOrders}</b> closed orders (updated ${escH(String(L.updated).slice(0,10))}).<br>Avoid: ${row(L.avoid)}<br>Strong: ${row(L.strong)}<br>Watching: ${row(L.watch)}<br><span class="mut">Advisory only. It never changes your rules by itself.</span>`
+    fetch('state.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(T=>{const a=T&&T.learn;if(!a)return;const lab=k=>{const[t,v]=[k.slice(0,1),k.slice(2)];if(t==='c'){const[kd,bd]=v.split('|');return((window.SMC&&SMC.PLAYBOOK_NAMES&&SMC.PLAYBOOK_NAMES[kd])||kd)+' '+bd}const[sy,di]=v.split('|');return sy.replace('USDT','')+' '+di.toLowerCase()};
+      $('#lrn').innerHTML+='<br><b>Self-learning (cloud bot):</b> '+(a.blocks&&a.blocks.length?'stopped taking '+a.blocks.map(b=>escH(lab(b.key))+' ('+b.n+' trades, '+Math.round(b.winRate*100)+'% wins)').join('; '):'nothing blocked yet. It needs '+(a.minN||20)+' closed trades in a group before it acts.')+'<br><span class="mut">It only stops setups that clearly lose. It never raises risk.</span>'}).catch(()=>{});
   }).catch(()=>{$('#lrn').textContent='No learning file yet. Run the learn workflow in GitHub Actions.'});
 })();
 $('#reset').onclick=async()=>{

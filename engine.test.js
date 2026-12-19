@@ -170,8 +170,6 @@ test('Judas swing (AMD): no signal without the reclaim of the Asia open, outside
   const k = amdChart(1, true, 9); assert.strictEqual(create({}).analyze(k.c, k.now, k.h1b, 'Asia/Kolkata').sig, null, 'off by default');
   const s2 = create({ PLAYBOOKS: 'smc,pull,sess,box' }).analyze(k.c, k.now, k.h1b, 'Asia/Kolkata').sig; assert(!s2 || s2.kind !== 'amd');
 });
-console.log(fails ? `${fails} test(s) failed` : 'all tests passed');
-process.exit(fails ? 1 : 0);
 test('correlation-aware heat (CORR_HEAT) is off by default and counts correlated same-direction trades extra', () => {
   const ms = Date.UTC(2026, 11, 5, 8, 0), o = (sym, dir, be) => ({ st: 'OPEN', sym, dir, be });
   const book = [o('BTCUSDT', 'LONG')], x = { dir: 'LONG' };
@@ -214,3 +212,39 @@ test('DISABLED combos block new orders only, and are off by default', () => {
   assert.strictEqual(D.openHeat([open]).n, 1); // open trades are never touched
 });
 
+// ---- self-learning ----
+test('auto-learn blocks only a clearly losing group, with enough trades', () => {
+  const now = Date.UTC(2026, 11, 19), mk = (st, n, o) => Array.from({ length: n }, (_, i) => Object.assign({ sym: 'BTCUSDT', dir: 'LONG', kind: 'smc', sc: 75, rr: 2, st, closeT: now - (i + 1) * 36e5 }, o));
+  const few = E.autoLearn(mk('LOSS', 10), null, now); assert.strictEqual(few.blocks.length, 0, 'under 20 trades never blocks');
+  const bad = E.autoLearn(mk('LOSS', 25).concat(mk('WIN', 2)), null, now); assert(bad.blocks.some(b => b.key === 'c:smc|70-79'));
+  const good = E.autoLearn(mk('WIN', 25), null, now); assert.strictEqual(good.blocks.length, 0, 'winners are never blocked and nothing raises risk');
+  const coin = E.autoLearn(mk('LOSS', 25).concat(mk('WIN', 2)).concat(mk('WIN', 30, { sym: 'ETHUSDT', kind: 'pull', sc: 85 })), null, now);
+  assert(coin.blocks.every(b => !/ETH/.test(b.key)), 'a winning coin stays on');
+});
+test('auto-learn caps blocks, forgets old trades, reports changes once', () => {
+  const now = Date.UTC(2026, 11, 19), old = Array.from({ length: 30 }, (_, i) => ({ sym: 'SOLUSDT', dir: 'SHORT', kind: 'box', sc: 95, rr: 2, st: 'LOSS', closeT: now - 90 * 864e5 - i }));
+  assert.strictEqual(E.autoLearn(old, null, now).blocks.length, 0, 'trades older than the window do not count');
+  const many = []; for (const sym of ['BTCUSDT', 'ETHUSDT', 'SOLUSDT']) for (const dir of ['LONG', 'SHORT']) for (let i = 0; i < 25; i++) many.push({ sym, dir, kind: ['smc', 'pull', 'sess', 'box'][i % 4], sc: 70 + (i % 3) * 10, rr: 2, st: 'LOSS', closeT: now - i * 36e5 });
+  const r1 = E.autoLearn(many, null, now); assert(r1.blocks.length <= 3 && r1.events.length === r1.blocks.length);
+  const r2 = E.autoLearn(many, r1.state, now + 3e5); assert.strictEqual(r2.events.length, 0, 'no repeat message for the same block');
+  const r3 = E.autoLearn([], r2.state, now + 6e5); assert(r3.events.every(e => e.type === 'released') && r3.blocks.length === 0);
+});
+test('blocked group stops NEW orders only, with a clear reason', () => {
+  const D = create({ MIN_RR: 2 }), ms = Date.UTC(2026, 11, 19, 9), x = { kind: 'smc', sc: 75, sym: 'BTCUSDT', dir: 'LONG' };
+  assert.strictEqual(D.riskBlock([], x, ms, 'UTC'), null);
+  D.setAutoBlocks(['c:smc|70-79']); assert(/learned to avoid Sweep \+ CHoCH \+ OB 70-79/.test(D.riskBlock([], x, ms, 'UTC')));
+  D.setAutoBlocks(['s:BTCUSDT|LONG']); assert(/learned to avoid BTC long/.test(D.riskBlock([], x, ms, 'UTC')));
+  assert.strictEqual(D.riskBlock([], { ...x, sym: 'ETHUSDT' }, ms, 'UTC'), null); D.setAutoBlocks([]); assert.strictEqual(D.riskBlock([], x, ms, 'UTC'), null);
+});
+
+test('backtest seed gives day-one learning and is not double counted with live trades', () => {
+  const now = Date.UTC(2026, 11, 19), made = now - 2 * 864e5, mk = (st, n, o) => Array.from({ length: n }, (_, i) => Object.assign({ sym: 'SOLUSDT', dir: 'SHORT', kind: 'box', sc: 75, rr: 2, st, closeT: made - (i + 1) * 36e5 * 5 }, o));
+  const seed = { made, orders: mk('LOSS', 25).concat(mk('WIN', 2)) };
+  const live = [{ sym: 'SOLUSDT', dir: 'SHORT', kind: 'box', sc: 75, rr: 2, st: 'LOSS', closeT: made - 1e6 }, { sym: 'SOLUSDT', dir: 'SHORT', kind: 'box', sc: 75, rr: 2, st: 'LOSS', closeT: made + 1e6 }];
+  const all = E.learnInput(live, seed, now); assert.strictEqual(all.length, 28, 'live trades from before the seed are left out, later ones are added');
+  assert(E.autoLearn(all, null, now).blocks.some(b => b.key === 'c:box|70-79'), 'seed trades older than 45 days still count');
+  assert.strictEqual(E.learnInput(live, null, now).length, 2); assert.strictEqual(E.learnInput(live, { made: now - 90 * 864e5, orders: seed.orders }, now).length, 2, 'a stale seed is ignored');
+});
+
+console.log(fails ? `${fails} test(s) failed` : 'all tests passed');
+process.exit(fails ? 1 : 0);

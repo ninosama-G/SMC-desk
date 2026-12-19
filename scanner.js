@@ -200,6 +200,15 @@ async function main() {
     } catch (e) { console.log('worker gate failed', e.message); }
     if (wGate && wGate.tz && validTz(wGate.tz)) S.tz = wGate.tz;
   }
+  if (process.env.AUTO_LEARN !== 'off') { // learn from closed orders: stop only what has clearly been losing, never raise risk
+    let seed = null; try { seed = JSON.parse(fs.readFileSync('seed-trades.json', 'utf8')); } catch (e) {}
+    const L = E.autoLearn(E.learnInput(S.orders, seed, now), S.learn, now, { minN: +(process.env.LEARN_MIN_N || 20) });
+    L.state.seedMade = seed && seed.made || 0; L.state.seedTrades = seed && seed.orders ? seed.orders.length : 0;
+    S.learn = L.state; E.setAutoBlocks(L.blocks.map(b => b.key));
+    for (const ev of L.events) await tg(ev.type === 'blocked'
+      ? `Learning: I stopped taking ${E.learnLabel(ev.key)} setups. Across the backtest history and your live trades they won ${Math.round(ev.winRate * 100)}% of ${ev.n} trades but needed ${Math.round(ev.be * 100)}% to break even. I will take them again when new results no longer show a clear loss. Open trades are not touched. To turn this off set AUTO_LEARN=off.`
+      : `Learning: I am taking ${E.learnLabel(ev.key)} setups again. Their recent results no longer show a clear loss.`);
+  }
   if (!S.started) {
     S.started = now; S.lastBeat = now;
     await tg(`SMC scanner is live.\nWatching ${SYMS.map(s => s.replace('USDT', '')).join(', ')} on ${TFS.join(', ')}.\nSend /help to see commands. Set your time zone with /timezone Region/City so the 5am question comes at the right time.`);

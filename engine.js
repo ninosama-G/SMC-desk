@@ -476,10 +476,40 @@
       return { all: statRow(closed), playbook: by(o => o.kind || 'smc'), band: by(o => scoreBand(o.sc)),
         session: by(o => o.session || sessionRibbon(o.fillT || o.created, 'UTC').key), combo: by(comboOf) };
     }
+
+    // ---- self-learning with guardrails: blocks only, never raises risk ----
+    const wilsonHi = (w, n, z = 1.96) => { if (!n) return 1; const p = w / n, d = 1 + z * z / n; return Math.min(1, (p + z * z / (2 * n) + z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))) / d); };
+    function autoLearn(orders, prev, ms, opt) {
+      const o = Object.assign({ minN: 20, windowDays: 45, maxBlocks: 3 }, opt || {}), from = ms - o.windowDays * 864e5;
+      const st = {}, closed = (orders || []).filter(x => (x.st === 'WIN' || x.st === 'LOSS') && x.sym && x.dir && (x.src === 'bt' || (x.closeT || x.fillT || x.created || 0) >= from)); // backtest seed trades always count; live trades only inside the window
+      for (const x of closed) for (const k of ['c:' + comboOf(x), 's:' + x.sym + '|' + x.dir]) {
+        const b = st[k] || (st[k] = { w: 0, n: 0, be: 0 }); b.n++; b.w += x.st === 'WIN'; b.be += 1 / (1 + (x.rr || 2));
+      }
+      const cand = [];
+      for (const k in st) { const b = st[k], be = b.be / b.n, hi = wilsonHi(b.w, b.n); if (b.n >= o.minN && hi < be) cand.push({ key: k, n: b.n, winRate: Math.round(b.w / b.n * 1000) / 1000, be: Math.round(be * 1000) / 1000, gap: be - hi }); }
+      cand.sort((a, b) => b.gap - a.gap);
+      const old = (prev && prev.blocks) || [], oldMap = {}; old.forEach(b => { oldMap[b.key] = b; });
+      const blocks = cand.slice(0, o.maxBlocks).map(c => ({ key: c.key, n: c.n, winRate: c.winRate, be: c.be, since: oldMap[c.key] ? oldMap[c.key].since : ms }));
+      const events = [], keys = {}; blocks.forEach(b => { keys[b.key] = 1; if (!oldMap[b.key]) events.push({ at: ms, type: 'blocked', key: b.key, n: b.n, winRate: b.winRate, be: b.be }); });
+      old.forEach(b => { if (!keys[b.key]) events.push({ at: ms, type: 'released', key: b.key }); });
+      return { blocks, events, state: { updated: ms, closedInWindow: closed.length, windowDays: o.windowDays, minN: o.minN, blocks, log: (((prev && prev.log) || []).concat(events)).slice(-20) } };
+    }
+    function learnInput(live, seed, ms) { // backtest seed first, then only the live trades made after the seed was built (no double counting)
+      const ok = seed && Array.isArray(seed.orders) && seed.made && ms - seed.made < 75 * 864e5;
+      if (!ok) return (live || []).slice();
+      return seed.orders.map(o => Object.assign({}, o, { src: 'bt' })).concat((live || []).filter(o => (o.closeT || o.fillT || o.created || 0) > seed.made));
+    }
+    function learnLabel(key) {
+      const [t, v] = [key.slice(0, 1), key.slice(2)];
+      if (t === 'c') { const [kind, band] = v.split('|'); return `${PBN[kind] || kind} ${band}`; }
+      const [sym, dir] = v.split('|'); return `${sym.replace('USDT', '')} ${dir.toLowerCase()}`;
+    }
+    const setAutoBlocks = list => { C.AUTO_BLOCK = list || []; };
     function riskBlock(orders, x, ms, tz, sym) { // sym (or x.sym) is the coin of the new order; without it no correlation is applied
       const td = tradingDay(ms, tz);
       if (C.DAILY_LOSS_R != null && closedRToday(orders, td, tz) <= -C.DAILY_LOSS_R) return 'daily loss lock';
       if (C.DISABLED && C.DISABLED.length && C.DISABLED.indexOf(comboOf(x)) >= 0) return `${PBN[x.kind || 'smc']} ${scoreBand(x.sc)} is switched off`;
+      if (C.AUTO_BLOCK && C.AUTO_BLOCK.length) { const k1 = 'c:' + comboOf(x), k2 = 's:' + (sym || x.sym) + '|' + x.dir; if (C.AUTO_BLOCK.indexOf(k1) >= 0 || C.AUTO_BLOCK.indexOf(k2) >= 0) return `learned to avoid ${learnLabel(C.AUTO_BLOCK.indexOf(k1) >= 0 ? k1 : k2)}`; }
       if (C.MAX_HEAT_R != null) {
         if (C.CORR_HEAT) {
           const after = heatOf(active(orders).concat([{ sym: sym || x.sym, dir: x.dir }])).eff;
@@ -493,7 +523,7 @@
 
     return { cfg: C, analyze, evalOrder, scanLong, mir, tradingDay, localParts, localHour, validTz, piv, ema, atr, adx, fx,
       prevDayLevels, equalLevels, equalGroups, internalTarget, ladder, watchText, sessionRanges, sessionRibbon, biasStack, dealingRange,
-      trendOf, lastBreak, smtCheck, peerOf, killzone, riskBlock, closedRToday, openHeat, heatOf, corrOf, performance, scoreBand, comboOf, inBlackout, hmText, PBN };
+      trendOf, lastBreak, smtCheck, peerOf, killzone, riskBlock, autoLearn, learnInput, learnLabel, setAutoBlocks, closedRToday, openHeat, heatOf, corrOf, performance, scoreBand, comboOf, inBlackout, hmText, PBN };
   }
   return { create, DEFAULTS, PLAYBOOK_NAMES: { smc: 'Sweep + CHoCH + OB', pull: 'Trend pullback', sess: 'Asia sweep in London', box: 'Box breakout', amd: 'Judas swing (AMD)' }, TFMS, SESS, mir, piv, ema, atr, adx, tradingDay, localParts, validTz, trendOf, lastBreak, dealingRange, smtCheck, peerOf, sessionRibbon, killzone, hmText };
 });

@@ -81,7 +81,7 @@ function child() {
     S[sym] = { c: d.m15.map(a => ({ t: a[0], o: a[1], h: a[2], l: a[3], c: a[4] })), h1: d.h1.map(a => ({ t: a[0], o: a[1], h: a[2], l: a[3], c: a[4] })),
       m1: d.m1.map(a => ({ t: a[0], h: a[2], l: a[3] })), hp: 0, mp: 0, seen: new Set() };
   }
-  const base = S[SYMS[0]].c, trades = [], perDay = new Map();
+  const base = S[SYMS[0]].c, trades = [], perDay = new Map(), seedOrders = [];
   const capRaw = process.env.MAX_SAME_DIR, CAP = capRaw === undefined || capRaw === '' ? 2 : +capRaw, book = []; // same-direction cap across coins, like the live bot (0 = off)
   let cancelled = 0, unresolved = 0;
   let i0 = 300; while (i0 < base.length && base[i0].t < data.tStart) i0++;
@@ -110,9 +110,11 @@ function child() {
         const r0 = Math.abs(o.en - (o.sl0 !== undefined ? o.sl0 : o.sl));       // original risk, even if the stop moved to breakeven
         const cost = (FEE * o.en) / r0, net = o.r - cost;   // costs expressed in R
         trades.push({ sym, dir: o.dir, t: now, win: o.st === 'WIN', r: o.r, net, cost, stop: r0 / o.en });
+        if (o.st !== 'BE') seedOrders.push({ sym, dir: o.dir, kind: x.kind && x.kind !== 'smc' ? x.kind : undefined, sc: x.sc, rr: Math.round(o.rr * 100) / 100, st: o.st, closeT: o.closeT || now });
       } else if (o.st === 'CANCELLED') cancelled++; else unresolved++;
     }
   }
+  if (process.env.SEED_OUT) fs.writeFileSync(process.env.SEED_OUT, JSON.stringify({ made: data.end, days: DAYS, tf: TF, orders: seedOrders }));
   console.log('@@RESULT@@' + JSON.stringify(stats(trades, data.tStart, data.end, DAYS, cancelled, unresolved)));
 }
 function stats(trades, t0, t1, days, cancelled, unresolved) {
@@ -160,8 +162,23 @@ function runChild(cfg) {
   });
 }
 const f = (v, d = 2) => v == null ? 'n/a' : (v >= 0 ? '+' : '') + v.toFixed(d);
+async function seedMain() { // node backtest.js --seed : build seed-trades.json for the bot's self-learning from the live settings
+  const out = process.env.SEED_FILE || 'seed-trades.json';
+  console.log(`Learning seed: ${SYMS.join(', ')} on ${TF}, last ${DAYS} days`);
+  if (!fs.existsSync(DATA) || process.env.BT_REFRESH) await download();
+  const r = await runChild({ name: 'seed', env: { SEED_OUT: out } });
+  if (r.error) throw new Error('seed run failed: ' + r.error);
+  const seed = JSON.parse(fs.readFileSync(out, 'utf8')), E = require('./engine.js').create({}), L = E.autoLearn(seed.orders, null, Date.now(), { minN: +(process.env.LEARN_MIN_N || 20) });
+  const text = `Learning seed built: ${seed.orders.length} won or lost trades from the last ${seed.days} days.\n` + (L.blocks.length
+    ? 'The bot will avoid: ' + L.blocks.map(b => `${E.learnLabel(b.key)} (${b.n} trades, ${Math.round(b.winRate * 100)}% wins, needed ${Math.round(b.be * 100)}%)`).join('; ') + '.'
+    : 'No group has lost clearly enough to block yet. The bot keeps taking every setup and keeps learning from live trades.');
+  console.log(text);
+  const TG = process.env.TG_TOKEN, CHAT = process.env.TG_CHAT;
+  if (TG && CHAT) { try { await fetch(`https://api.telegram.org/bot${TG}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: CHAT, text }) }); } catch (e) { console.log('Telegram failed', e.message); } }
+}
 async function main() {
   if (process.argv.includes('--child')) return child();
+  if (process.argv.includes('--seed')) return seedMain();
   console.log(`Backtest: ${SYMS.join(', ')} on ${TF}, last ${DAYS} days, cost ${(FEE * 100).toFixed(2)}% per trade, max ${MAXDAY} trades/day`);
   if (!fs.existsSync(DATA) || process.env.BT_REFRESH) await download();
   const list = CONFIGS.slice(0, +(process.env.BT_LIMIT || CONFIGS.length));
