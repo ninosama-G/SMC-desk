@@ -79,16 +79,16 @@
  "today": {
   "day": "2026-12-20",
   "on": true,
-  "auto": true
+  "at": 1797723230942
  },
  "tradesPlaced": {
   "day": "2026-12-20",
   "n": 0
  },
  "gate": {
-  "day": "2026-12-19",
-  "on": false,
-  "at": 1797695104739
+  "day": "2026-12-20",
+  "on": true,
+  "at": 1797723230942
  },
  "closedDay": "2026-12-18",
  "missed": [
@@ -96,7 +96,7 @@
  ],
  "webhookNote": "2026-12-19",
  "learn": {
-  "updated": 1797723020812,
+  "updated": 1797723316201,
   "closedInWindow": 357,
   "windowDays": 45,
   "minN": 20,
