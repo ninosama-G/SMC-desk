@@ -156,6 +156,14 @@ More types means more orders, not automatically more profit. Run the backtest an
 
 Every type uses the same score chips, minimum score, targets, risk desk and alerts.
 
+## Safety defaults (new)
+
+- **Breakeven stop:** moves to entry at +1R (`BE_AT_R`, set another value to change it).
+- **Daily loss guard:** no new orders after -3R in a day (`DAILY_LOSS_R`).
+- **Session filter:** orders only in the London and New York killzones (`KILLZONE_ONLY=off` to allow all hours).
+- **Funding check:** skips a long when funding is above 0.05% and a short when below -0.05% (`FUNDING_MAX_PCT=0` to turn off). If the data cannot be fetched, the setup is not blocked.
+- **Weekly report:** Sunday evening (your time) on Telegram: closed trades, net R, best and weakest setup type.
+
 ## Risk desk
 
 These only stop **new** orders. Open trades always keep running.

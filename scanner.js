@@ -10,7 +10,7 @@ const MAX_TRADES = +(process.env.MAX_TRADES_PER_DAY || 3);
 const ADX_MIN = +(process.env.ADX_MIN || 20);
 const MIN_STOP = +(process.env.MIN_STOP_PCT || 0);        // skip setups whose stop is closer than this % of price (fees eat tiny stops)
 const MIN_RR = +(process.env.MIN_RR || 2);              // smallest reward-to-risk allowed for the target
-const KZ_ONLY = process.env.KILLZONE_ONLY === 'on';     // only take setups during London/New York hours
+const KZ_ONLY = process.env.KILLZONE_ONLY !== 'off';     // only take setups during London/New York hours
 const EQ_TOL = +(process.env.EQ_TOLERANCE_PCT || 0.1) / 100; // how close two highs/lows count as "equal"
 const BIAS_TF = process.env.BIAS_TF || '1h';
 const REQUIRE_LEVEL = process.env.REQUIRE_LEVEL !== 'off'; // 'off' = any swing sweep can qualify (more setups, lower score)
@@ -59,6 +59,28 @@ async function tg(text, extra) {
 
 // ---------- SMC logic lives in engine.js (shared with the phone app and the backtest) ----------
 const numOrNull = v => (v === undefined || v === '' ? null : +v);
+const BE_DEF = numOrNull(process.env.BE_AT_R) === null ? 1 : +process.env.BE_AT_R;       // stop to breakeven at +1R unless you set BE_AT_R
+const DL_DEF = numOrNull(process.env.DAILY_LOSS_R) === null ? 3 : +process.env.DAILY_LOSS_R; // no new orders after -3R in a day unless you set DAILY_LOSS_R
+const FUND_MAX = +(process.env.FUNDING_MAX_PCT || 0.05); // skip a long when funding is above this %, a short when below minus this % (crowded side). FUNDING_MAX_PCT=0 turns it off
+let FUND = {};
+async function fundingBlock(sym, dir) { // best effort: futures funding rate; if the data is not reachable the setup is never blocked
+  if (!FUND_MAX) return null;
+  try {
+    if (FUND[sym] === undefined) { const r = await fetch(`https://fapi.binance.com/fapi/v1/premiumIndex?symbol=${sym}`); FUND[sym] = r.ok ? +(await r.json()).lastFundingRate * 100 : null; }
+    const f = FUND[sym]; if (f === null || isNaN(f)) return null;
+    if (dir === 'LONG' && f > FUND_MAX) return `funding ${f.toFixed(3)}% shows crowded longs`;
+    if (dir === 'SHORT' && f < -FUND_MAX) return `funding ${f.toFixed(3)}% shows crowded shorts`;
+  } catch (e) {}
+  return null;
+}
+function weeklyReport(orders, now) {
+  const cl = orders.filter(o => ['WIN', 'LOSS', 'BE'].includes(o.st) && o.closeT && now - o.closeT < 7 * 864e5);
+  if (!cl.length) return 'Weekly report: no closed trades this week.';
+  const R = cl.reduce((a, o) => a + (o.r || 0), 0), w = cl.filter(o => o.st === 'WIN').length, l = cl.filter(o => o.st === 'LOSS').length;
+  const by = {}; cl.forEach(o => { const k = o.kind || 'smc'; by[k] = (by[k] || 0) + (o.r || 0); });
+  const ks = Object.keys(by).sort((a, b) => by[b] - by[a]), f = k => `${k} ${by[k] >= 0 ? '+' : ''}${by[k].toFixed(1)}R`;
+  return `Weekly report: ${cl.length} closed, ${w} wins, ${l} losses, net ${R >= 0 ? '+' : ''}${R.toFixed(1)}R.\nBest setup type: ${f(ks[0])}. Weakest: ${f(ks[ks.length - 1])}.`;
+}
 function parseBlackouts(v) { // NEWS_BLACKOUT="18:30/10/15,20:00" = HH:MM/minutes before/minutes after (your zone)
   return (v || '').split(',').map(x => x.trim()).filter(Boolean).map(x => { const [hm, b, a] = x.split('/'); return { hm, before: b === undefined ? 10 : +b, after: a === undefined ? 10 : +a }; });
 }
@@ -68,9 +90,9 @@ const E = require('./engine.js').create({
   PLAYBOOKS: process.env.PLAYBOOKS || 'smc,pull,sess,box', // setup types to trade: smc, pull, sess, box (set PLAYBOOKS=smc for the original setup only)
   HTF_ONLY: process.env.HTF_ONLY === 'on', DISABLED: (process.env.DISABLED_COMBOS || '').split(',').map(q => q.trim()).filter(Boolean), // e.g. DISABLED_COMBOS=box|70-79,pull|90+
   CORR_HEAT: process.env.CORR_HEAT === 'on', // CORR_HEAT=on: correlated same-direction trades use more of MAX_HEAT_R
-  DAILY_LOSS_R: numOrNull(process.env.DAILY_LOSS_R), MAX_HEAT_R: numOrNull(process.env.MAX_HEAT_R),
+  DAILY_LOSS_R: DL_DEF, MAX_HEAT_R: numOrNull(process.env.MAX_HEAT_R),
   MAX_SAME_DIR: numOrNull(process.env.MAX_SAME_DIR) === null ? 2 : +process.env.MAX_SAME_DIR, // 0 turns the same-direction cap off
-  BE_AT_R: numOrNull(process.env.BE_AT_R), BLACKOUTS: parseBlackouts(process.env.NEWS_BLACKOUT)
+  BE_AT_R: BE_DEF, BLACKOUTS: parseBlackouts(process.env.NEWS_BLACKOUT)
 });
 const { analyze, scanLong, mir, evalOrder, validTz, localParts, localHour, tradingDay } = E;
 
@@ -264,6 +286,7 @@ async function main() {
         }
         continue;
       }
+      const fz = await fundingBlock(sym, x.dir); if (fz) { console.log(`${sym} ${x.dir} skipped: ${fz}`); continue; }
       const block = E.riskBlock(S.orders, x, now, S.tz, sym); // paper risk desk; open trades keep running
       if (block) { console.log(`${sym} ${x.dir} skipped: ${block}`); continue; }
       const o = { id, sym, tf, dir: x.dir, en: x.en, sl: x.sl, tp: x.tp, rr: Math.abs(x.tp - x.en) / Math.abs(x.en - x.sl),
@@ -291,7 +314,7 @@ async function main() {
           if (e === 'fill') await tg(`${name} ${o.dir} filled at ${fx(o.en)}`);
           if (e === 'win') await tg(`${name} ${o.dir} TARGET HIT ${usd(o.r * o.risk)} (+${o.rr.toFixed(1)}R)\n${summary(S.orders)}`);
           if (e === 'loss') await tg(`${name} ${o.dir} STOP HIT ${usd(-o.risk)} (-1R)\n${summary(S.orders)}`);
-          if (e === 'be-set') await tg(`${name} ${o.dir} stop moved to breakeven (+${(+process.env.BE_AT_R).toFixed(1)}R reached)`);
+          if (e === 'be-set') await tg(`${name} ${o.dir} stop moved to breakeven (+${BE_DEF.toFixed(1)}R reached)`);
           if (e === 'be') await tg(`${name} ${o.dir} closed at breakeven (0R)\n${summary(S.orders)}`);
           if (e === 'cancel' || e === 'expire') await tg(`${name} ${o.dir} order cancelled (${e === 'expire' ? 'never filled' : 'price ran away'})`);
         }
@@ -299,6 +322,10 @@ async function main() {
         if (ms.length && (moved || ms[ms.length - 1].t + 6e4 - o.chk >= 9e5)) o.chk = ms[ms.length - 1].t + 6e4;
       }
     } catch (e) { console.log(`track ${sym} failed:`, e.message); }
+  }
+
+  if (new Intl.DateTimeFormat('en-US', { timeZone: S.tz, weekday: 'short' }).format(now) === 'Sun' && localHour(now, S.tz) >= 18 && S.weeklyDay !== td) {
+    S.weeklyDay = td; await tg(weeklyReport(S.orders, now));
   }
 
   // 3) answers you asked for, and check-ins on active days only
