@@ -96,7 +96,7 @@
  ],
  "webhookNote": "2026-12-19",
  "learn": {
-  "updated": 1797769518576,
+  "updated": 1797769821413,
   "closedInWindow": 357,
   "windowDays": 45,
   "minN": 20,
@@ -121,5 +121,6 @@
   ],
   "seedMade": 1797703200000,
   "seedTrades": 357
- }
+ },
+ "weeklyDay": "2026-12-20"
 }
