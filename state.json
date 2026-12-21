@@ -12,11 +12,12 @@
    "sc": 85,
    "risk": 10,
    "created": 1797864921673,
-   "chk": 1797864921673,
-   "st": "PENDING",
+   "chk": 1797865500000,
+   "st": "OPEN",
    "session": "nkz",
    "scoreWhy": "sweep:45 key:20 trend:15 kz:10 adx:10 pdx:-15",
-   "smt": 0
+   "smt": 0,
+   "fillT": 1797865200000
   },
   {
    "id": "BTCUSDT|15m|LONG|1797845400000",
@@ -156,7 +157,7 @@
  ],
  "webhookNote": "2026-12-19",
  "learn": {
-  "updated": 1797865222683,
+  "updated": 1797865518241,
   "closedInWindow": 359,
   "windowDays": 45,
   "minN": 20,
