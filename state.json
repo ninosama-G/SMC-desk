@@ -1,6 +1,24 @@
 {
  "orders": [
   {
+   "id": "ETHUSDT|15m|LONG|1797843600000",
+   "sym": "ETHUSDT",
+   "tf": "15m",
+   "dir": "LONG",
+   "en": 1496.2,
+   "sl": 1488.8828571428571,
+   "tp": 1510.834285714286,
+   "rr": 2,
+   "sc": 85,
+   "risk": 10,
+   "created": 1797844519655,
+   "chk": 1797844519655,
+   "st": "PENDING",
+   "session": "lkz",
+   "kind": "sess",
+   "scoreWhy": "base:45 kz:10 bonus:10 adx:10 pd:10"
+  },
+  {
    "id": "BTCUSDT|15m|SHORT|1797400800000",
    "sym": "BTCUSDT",
    "tf": "15m",
@@ -83,7 +101,7 @@
  },
  "tradesPlaced": {
   "day": "2026-12-21",
-  "n": 0
+  "n": 1
  },
  "gate": {
   "day": "2026-12-21",
@@ -96,7 +114,7 @@
  ],
  "webhookNote": "2026-12-19",
  "learn": {
-  "updated": 1797844222787,
+  "updated": 1797844519655,
   "closedInWindow": 357,
   "windowDays": 45,
   "minN": 20,
