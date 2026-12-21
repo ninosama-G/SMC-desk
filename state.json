@@ -1,6 +1,24 @@
 {
  "orders": [
   {
+   "id": "BTCUSDT|15m|SHORT|1797861600000",
+   "sym": "BTCUSDT",
+   "tf": "15m",
+   "dir": "SHORT",
+   "en": 45100.185,
+   "sl": 45388.890928571425,
+   "tp": 44522.77314285714,
+   "rr": 2,
+   "sc": 85,
+   "risk": 10,
+   "created": 1797864921673,
+   "chk": 1797864921673,
+   "st": "PENDING",
+   "session": "nkz",
+   "scoreWhy": "sweep:45 key:20 trend:15 kz:10 adx:10 pdx:-15",
+   "smt": 0
+  },
+  {
    "id": "BTCUSDT|15m|LONG|1797845400000",
    "sym": "BTCUSDT",
    "tf": "15m",
@@ -125,7 +143,7 @@
  },
  "tradesPlaced": {
   "day": "2026-12-21",
-  "n": 2
+  "n": 3
  },
  "gate": {
   "day": "2026-12-21",
@@ -138,7 +156,7 @@
  ],
  "webhookNote": "2026-12-19",
  "learn": {
-  "updated": 1797864618062,
+  "updated": 1797864921673,
   "closedInWindow": 359,
   "windowDays": 45,
   "minN": 20,
