@@ -12,7 +12,7 @@
    "sc": 85,
    "risk": 10,
    "created": 1797864921673,
-   "chk": 1797865500000,
+   "chk": 1797866400000,
    "st": "OPEN",
    "session": "nkz",
    "scoreWhy": "sweep:45 key:20 trend:15 kz:10 adx:10 pdx:-15",
@@ -157,7 +157,7 @@
  ],
  "webhookNote": "2026-12-19",
  "learn": {
-  "updated": 1797866122113,
+  "updated": 1797866421904,
   "closedInWindow": 359,
   "windowDays": 45,
   "minN": 20,
