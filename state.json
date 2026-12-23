@@ -220,13 +220,13 @@
   "on": true,
   "at": 1797816531160
  },
- "closedDay": "2026-12-22",
+ "closedDay": "2026-12-23",
  "missed": [
   "BTCUSDT|15m|SHORT|1796460300000"
  ],
  "webhookNote": "2026-12-19",
  "learn": {
-  "updated": 1798039521354,
+  "updated": 1798039833293,
   "closedInWindow": 361,
   "windowDays": 45,
   "minN": 20,
