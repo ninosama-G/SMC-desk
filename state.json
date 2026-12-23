@@ -1,6 +1,24 @@
 {
  "orders": [
   {
+   "id": "BTCUSDT|15m|LONG|1798009200000",
+   "sym": "BTCUSDT",
+   "tf": "15m",
+   "dir": "LONG",
+   "en": 47360.65,
+   "sl": 47058.13257142857,
+   "tp": 47965.68485714286,
+   "rr": 2,
+   "sc": 100,
+   "risk": 10,
+   "created": 1798011629177,
+   "chk": 1798011629177,
+   "st": "PENDING",
+   "session": "lkz",
+   "kind": "pull",
+   "scoreWhy": "base:45 trend:15 kz:10 bonus:10 adx:10 pd:10"
+  },
+  {
    "id": "ETHUSDT|15m|LONG|1798008300000",
    "sym": "ETHUSDT",
    "tf": "15m",
@@ -12,14 +30,16 @@
    "sc": 100,
    "risk": 10,
    "created": 1798009222628,
-   "chk": 1798010580000,
-   "st": "OPEN",
+   "chk": 1798011600000,
+   "st": "BE",
    "session": "lkz",
    "kind": "pull",
    "scoreWhy": "base:45 trend:15 kz:10 bonus:10 adx:10 pd:10",
    "fillT": 1798009200000,
    "sl0": 1517.9505714285715,
-   "be": true
+   "be": true,
+   "r": 0,
+   "closeT": 1798011300000
   },
   {
    "id": "BTCUSDT|15m|LONG|1798008300000",
@@ -190,7 +210,7 @@
  },
  "tradesPlaced": {
   "day": "2026-12-23",
-  "n": 2
+  "n": 3
  },
  "gate": {
   "day": "2026-12-21",
@@ -203,7 +223,7 @@
  ],
  "webhookNote": "2026-12-19",
  "learn": {
-  "updated": 1798011329668,
+  "updated": 1798011629177,
   "closedInWindow": 360,
   "windowDays": 45,
   "minN": 20,
