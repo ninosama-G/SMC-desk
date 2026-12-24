@@ -205,14 +205,14 @@
  "started": 1793732156327,
  "tgOffset": 191395727,
  "tz": "Asia/Calcutta",
- "askedDay": "2026-12-24",
+ "askedDay": "2026-12-25",
  "today": {
-  "day": "2026-12-24",
+  "day": "2026-12-25",
   "on": true,
   "auto": true
  },
  "tradesPlaced": {
-  "day": "2026-12-24",
+  "day": "2026-12-25",
   "n": 0
  },
  "gate": {
@@ -226,7 +226,7 @@
  ],
  "webhookNote": "2026-12-19",
  "learn": {
-  "updated": 1798154718559,
+  "updated": 1798155018381,
   "closedInWindow": 361,
   "windowDays": 45,
   "minN": 20,
