@@ -1,6 +1,42 @@
 {
  "orders": [
   {
+   "id": "SOLUSDT|15m|SHORT|1798185600000",
+   "sym": "SOLUSDT",
+   "tf": "15m",
+   "dir": "SHORT",
+   "en": 61.69,
+   "sl": 62.00842857142857,
+   "tp": 61.05314285714286,
+   "rr": 2,
+   "sc": 85,
+   "risk": 10,
+   "created": 1798186531577,
+   "chk": 1798186531577,
+   "st": "PENDING",
+   "session": "lkz",
+   "kind": "sess",
+   "scoreWhy": "base:45 kz:10 bonus:10 adx:10 pd:10"
+  },
+  {
+   "id": "BTCUSDT|15m|SHORT|1798185600000",
+   "sym": "BTCUSDT",
+   "tf": "15m",
+   "dir": "SHORT",
+   "en": 49728.99,
+   "sl": 50010.462928571425,
+   "tp": 49166.04414285714,
+   "rr": 2,
+   "sc": 85,
+   "risk": 10,
+   "created": 1798186531577,
+   "chk": 1798186531577,
+   "st": "PENDING",
+   "session": "lkz",
+   "kind": "sess",
+   "scoreWhy": "base:45 kz:10 bonus:10 adx:10 pd:10"
+  },
+  {
    "id": "SOLUSDT|15m|LONG|1798184700000",
    "sym": "SOLUSDT",
    "tf": "15m",
@@ -232,7 +268,7 @@
  },
  "tradesPlaced": {
   "day": "2026-12-25",
-  "n": 1
+  "n": 3
  },
  "gate": {
   "day": "2026-12-25",
@@ -245,7 +281,7 @@
  ],
  "webhookNote": "2026-12-19",
  "learn": {
-  "updated": 1798186225443,
+  "updated": 1798186531577,
   "closedInWindow": 361,
   "windowDays": 45,
   "minN": 20,
