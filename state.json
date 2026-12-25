@@ -48,18 +48,20 @@
    "tf": "15m",
    "dir": "LONG",
    "en": 61.88,
-   "sl": 61.252071428571426,
+   "sl": 61.88,
    "tp": 63.135857142857155,
    "rr": 2,
    "sc": 75,
    "risk": 10,
    "created": 1798185625108,
-   "chk": 1798194000000,
+   "chk": 1798194900000,
    "st": "OPEN",
    "session": "lkz",
    "kind": "pull",
    "scoreWhy": "base:45 trend:15 kz:10 bonus:10 adx:10 pdx:-15",
-   "fillT": 1798185600000
+   "fillT": 1798185600000,
+   "sl0": 61.252071428571426,
+   "be": true
   },
   {
    "id": "BTCUSDT|15m|LONG|1798009200000",
@@ -287,7 +289,7 @@
  ],
  "webhookNote": "2026-12-19",
  "learn": {
-  "updated": 1798194619391,
+  "updated": 1798194920386,
   "closedInWindow": 363,
   "windowDays": 45,
   "minN": 20,
