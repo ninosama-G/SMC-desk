@@ -12,11 +12,12 @@
    "sc": 75,
    "risk": 10,
    "created": 1798185625108,
-   "chk": 1798185625108,
-   "st": "PENDING",
+   "chk": 1798185900000,
+   "st": "OPEN",
    "session": "lkz",
    "kind": "pull",
-   "scoreWhy": "base:45 trend:15 kz:10 bonus:10 adx:10 pdx:-15"
+   "scoreWhy": "base:45 trend:15 kz:10 bonus:10 adx:10 pdx:-15",
+   "fillT": 1798185600000
   },
   {
    "id": "BTCUSDT|15m|LONG|1798009200000",
@@ -244,7 +245,7 @@
  ],
  "webhookNote": "2026-12-19",
  "learn": {
-  "updated": 1798185625108,
+  "updated": 1798185917208,
   "closedInWindow": 361,
   "windowDays": 45,
   "minN": 20,
