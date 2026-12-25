@@ -33,12 +33,14 @@
    "sc": 85,
    "risk": 10,
    "created": 1798186531577,
-   "chk": 1798188600000,
-   "st": "OPEN",
+   "chk": 1798188900000,
+   "st": "LOSS",
    "session": "lkz",
    "kind": "sess",
    "scoreWhy": "base:45 kz:10 bonus:10 adx:10 pd:10",
-   "fillT": 1798186500000
+   "fillT": 1798186500000,
+   "r": -1,
+   "closeT": 1798188600000
   },
   {
    "id": "SOLUSDT|15m|LONG|1798184700000",
@@ -285,7 +287,7 @@
  ],
  "webhookNote": "2026-12-19",
  "learn": {
-  "updated": 1798188622937,
+  "updated": 1798188920624,
   "closedInWindow": 362,
   "windowDays": 45,
   "minN": 20,
