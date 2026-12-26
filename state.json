@@ -12,11 +12,12 @@
    "sc": 95,
    "risk": 10,
    "created": 1798287320013,
-   "chk": 1798290300000,
-   "st": "PENDING",
+   "chk": 1798290600000,
+   "st": "CANCELLED",
    "session": "nkz",
    "scoreWhy": "sweep:45 key:20 kz:10 adx:10 pd:10",
-   "smt": 0
+   "smt": 0,
+   "closeT": 1798290420000
   },
   {
    "id": "SOLUSDT|15m|SHORT|1798185600000",
@@ -309,7 +310,7 @@
  ],
  "webhookNote": "2026-12-19",
  "learn": {
-  "updated": 1798290319672,
+  "updated": 1798290621411,
   "closedInWindow": 363,
   "windowDays": 45,
   "minN": 20,
