@@ -1,6 +1,24 @@
 {
  "orders": [
   {
+   "id": "SOLUSDT|15m|LONG|1798279200000",
+   "sym": "SOLUSDT",
+   "tf": "15m",
+   "dir": "LONG",
+   "en": 59.8,
+   "sl": 59.61035714285715,
+   "tp": 60.1792857142857,
+   "rr": 2,
+   "sc": 95,
+   "risk": 10,
+   "created": 1798287320013,
+   "chk": 1798287320013,
+   "st": "PENDING",
+   "session": "nkz",
+   "scoreWhy": "sweep:45 key:20 kz:10 adx:10 pd:10",
+   "smt": 0
+  },
+  {
    "id": "SOLUSDT|15m|SHORT|1798185600000",
    "sym": "SOLUSDT",
    "tf": "15m",
@@ -278,7 +296,7 @@
  },
  "tradesPlaced": {
   "day": "2026-12-26",
-  "n": 0
+  "n": 1
  },
  "gate": {
   "day": "2026-12-26",
@@ -291,7 +309,7 @@
  ],
  "webhookNote": "2026-12-19",
  "learn": {
-  "updated": 1798287020958,
+  "updated": 1798287320013,
   "closedInWindow": 363,
   "windowDays": 45,
   "minN": 20,
