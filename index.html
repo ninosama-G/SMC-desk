@@ -802,6 +802,27 @@ function drawChart(){
     b._x=xa;b._w=wd;b._yE=yE;b._yT=yT;b._yS=yS;
   }
   c.forEach((q,i)=>{const up=q.c>=q.o,col=up?'#20C997':'#F05B68',cxp=i*cw+cw/2;g.strokeStyle=col;g.fillStyle=col;g.beginPath();g.moveTo(cxp,y(q.h));g.lineTo(cxp,y(q.l));g.stroke();const t=y(Math.max(q.o,q.c)),bb=y(Math.min(q.o,q.c));g.fillRect(i*cw+cw*.18,t,Math.max(1,cw*.64),Math.max(1,bb-t))});
+  if(x&&x.t){ // strategy drawing: shows what the active setup type is built on
+    try{
+      const kd=x.kind||'smc',ix=ms=>c.findIndex(q=>q.t===ms),i0=Math.max(0,ix(x.t)),ip=kd==='smc'&&x.pt?ix(x.pt):i0,up=x.dir==='LONG',W2=pw-i0*cw;
+      const tag=(t,xx,yy,col)=>{g.font='600 9px Sora,system-ui,sans-serif';g.fillStyle=col;g.fillText(t,Math.max(2,xx),yy);g.font='10px Sora,system-ui,sans-serif'};
+      const names={smc:'Sweep, CHoCH, order block',pull:'Trend pullback',sess:'Asia sweep in London',box:'Box breakout',amd:'Judas swing'};
+      if(x.lvl&&x.lvl>lo&&x.lvl<hi){ // swept liquidity level and the sweep candle
+        const yl=y(x.lvl),xs=Math.max(0,ip)*cw;g.strokeStyle='#a78bfa';g.lineWidth=1;g.setLineDash([3,3]);g.beginPath();g.moveTo(xs,yl);g.lineTo(pw,yl);g.stroke();g.setLineDash([]);
+        g.fillStyle='#a78bfa';g.beginPath();g.arc(Math.max(0,ip)*cw+cw/2,yl,3.2,0,7);g.fill();
+        tag(kd==='smc'?'Liquidity swept':kd==='sess'?'Asia level swept':kd==='box'?'Box level':'Level swept',xs+6,yl+(up?11:-5),'#a78bfa');
+      }
+      if(kd==='smc'){
+        if(x.fvg&&x.fvg.hi>lo&&x.fvg.lo<hi){const yt=y(Math.min(hi,x.fvg.hi)),yb=y(Math.max(lo,x.fvg.lo));g.fillStyle='rgba(167,139,250,.16)';g.fillRect(i0*cw,yt,W2,Math.max(2,yb-yt));g.strokeStyle='rgba(167,139,250,.55)';g.strokeRect(i0*cw+.5,yt+.5,W2-1,Math.max(2,yb-yt)-1);tag('FVG',i0*cw+4,yt+10,'#a78bfa')}
+        if(x.hi!==undefined&&x.hi>lo&&x.lo<hi)tag('Order block',i0*cw+4,y(Math.min(hi,x.hi))-3,'#f2b84b');
+      }
+      if(kd==='pull'){ // the two trend averages the pullback is measured against
+        const em=(arr,n)=>{const kf=2/(n+1);let e=arr[0];return arr.map(v=>e=v*kf+e*(1-kf))},cl=k.map(q=>q.c),st=end-V.n;
+        for(const [n,col] of [[20,'#f2b84b'],[50,'#7aa2f7']]){const ev=em(cl,n);g.strokeStyle=col;g.lineWidth=1.2;g.beginPath();let on=false;for(let i=0;i<c.length;i++){const v=ev[st+i];if(v===undefined)continue;const px=i*cw+cw/2,py=y(v);if(!on){g.moveTo(px,py);on=true}else g.lineTo(px,py)}g.stroke();const lv=ev[end-1];if(lv>lo&&lv<hi)tag('EMA '+n,pw-34,y(lv)-3,col)}
+      }
+      g.fillStyle='rgba(11,20,36,.82)';g.font='600 9.5px Sora,system-ui,sans-serif';const nm=(names[kd]||kd)+' · '+x.dir,bw2=g.measureText(nm).width+12;g.fillRect(4,3,bw2,15);g.fillStyle='#f2b84b';g.fillText(nm,10,13);g.font='10px Sora,system-ui,sans-serif';
+    }catch(_){}
+  }
   for(const b of boxes){ // labels over the candles; short versions when the box is narrow, nothing if it does not fit
     const vx=Math.max(b._x,-fr*cw),tx=vx+4,room=b._x+b._w-vx-8,usd2=b.risk&&(b.st==='PENDING'||b.st==='OPEN')?` (+${(b.risk*b.rr).toFixed(2)})`:'';
     const fit=(...opts)=>opts.find(t=>t&&g.measureText(t).width<=room)||'';
