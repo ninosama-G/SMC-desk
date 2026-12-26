@@ -62,6 +62,16 @@ const numOrNull = v => (v === undefined || v === '' ? null : +v);
 const BE_DEF = numOrNull(process.env.BE_AT_R) === null ? 1 : +process.env.BE_AT_R;       // stop to breakeven at +1R unless you set BE_AT_R
 const DL_DEF = numOrNull(process.env.DAILY_LOSS_R) === null ? 3 : +process.env.DAILY_LOSS_R; // no new orders after -3R in a day unless you set DAILY_LOSS_R
 const FUND_MAX = +(process.env.FUNDING_MAX_PCT || 0.05); // skip a long when funding is above this %, a short when below minus this % (crowded side). FUNDING_MAX_PCT=0 turns it off
+const ASK_MIN = +(process.env.ASK_MIN === undefined || process.env.ASK_MIN === '' ? 80 : process.env.ASK_MIN); // setups scoring at least this ask you in Telegram first (0 = never ask, place automatically)
+const WEEK_LOSS_R = +(process.env.WEEK_LOSS_R === undefined || process.env.WEEK_LOSS_R === '' ? 6 : process.env.WEEK_LOSS_R); // no new orders once the last 7 days are at -6R (0 = off)
+const STREAK_MAX = +(process.env.STREAK_MAX === undefined || process.env.STREAK_MAX === '' ? 3 : process.env.STREAK_MAX); // pause 12 hours after this many losses in a row (0 = off)
+function riskExtra(orders, now) {
+  const cl = orders.filter(o => (o.st === 'WIN' || o.st === 'LOSS' || o.st === 'BE') && o.closeT && o.src !== 'bt');
+  if (WEEK_LOSS_R && cl.filter(o => now - o.closeT < 7 * 864e5).reduce((a, o) => a + (o.r || 0), 0) <= -WEEK_LOSS_R) return `weekly loss lock (-${WEEK_LOSS_R}R)`;
+  if (STREAK_MAX) { const last = cl.slice().sort((a, b) => b.closeT - a.closeT).slice(0, STREAK_MAX); if (last.length === STREAK_MAX && last.every(o => o.st === 'LOSS') && now - last[0].closeT < 12 * 36e5) return `${STREAK_MAX} losses in a row, paused 12 hours`; }
+  return null;
+}
+const sizeTxt = (sym, en, sl, risk) => { const q = Math.abs(en - sl); return q ? `Risk $${risk.toFixed(2)}: size ${(risk / q).toFixed(4)} ${sym.replace('USDT', '')}, about $${(risk / q * en).toFixed(0)} position` : ''; };
 let FUND = {};
 async function fundingBlock(sym, dir) { // best effort: futures funding rate; if the data is not reachable the setup is never blocked
   if (!FUND_MAX) return null;
@@ -184,6 +194,7 @@ async function commands(S, workerSet) {
       const parts = t.split(/\s+/), cmd = parts[0].toLowerCase().split('@')[0];
       if (cmd === '/today') await choose(S, true);
       else if (cmd === '/nahhh') await choose(S, false);
+      else if (/^\/a[yn]\d+$/.test(cmd)) { S.askRes = S.askRes || {}; S.askRes[cmd.slice(3)] = cmd[2] === 'y' ? 'yes' : 'no'; }
       else if (cmd === '/status') want.status = true;
       else if (cmd === '/orders') want.orders = true;
       else if (cmd === '/timezone') {
@@ -239,6 +250,7 @@ async function main() {
   // 0) read your Telegram choices first
   const want = WURL && wGate ? { status: false, orders: false } : await commands(S, !!WURL); // a working Worker handles Telegram itself; if it is unset or not answering, read Telegram directly
   const td = tradingDay(now, S.tz);
+  if (wGate && wGate.asks) S.askRes = Object.assign(S.askRes || {}, wGate.asks);
   if (wGate) S.gate = { day: wGate.day, on: wGate.on, at: wGate.at };
   if (S.askedDay !== td && !(S.gate && S.gate.day === td && typeof S.gate.on === 'boolean')) await askDay(S, td);
   if (wGate && wGate.on === false) {
@@ -287,15 +299,28 @@ async function main() {
         continue;
       }
       const fz = await fundingBlock(sym, x.dir); if (fz) { console.log(`${sym} ${x.dir} skipped: ${fz}`); continue; }
-      const block = E.riskBlock(S.orders, x, now, S.tz, sym); // paper risk desk; open trades keep running
+      const block = E.riskBlock(S.orders, x, now, S.tz, sym) || riskExtra(S.orders, now); // paper risk desk; open trades keep running
       if (block) { console.log(`${sym} ${x.dir} skipped: ${block}`); continue; }
+      if (ASK_MIN && x.sc >= ASK_MIN) { // solid setup: name the strategy and ask first
+        S.askMap = S.askMap || {}; S.askRes = S.askRes || {};
+        for (const k of Object.keys(S.askMap)) if (now - S.askMap[k].at > 864e5) delete S.askMap[k];
+        let a = S.askMap[id];
+        if (!a) {
+          a = S.askMap[id] = { n: (S.askSeq = (S.askSeq || 0) + 1), at: now };
+          const rr = Math.abs(x.tp - x.en) / Math.abs(x.en - x.sl), why = (x.why || []).filter(q => q.hit).map(q => q.id).join(', ');
+          await tg(`Solid ${x.dir} setup on ${sym.replace('USDT', '')} (${tf}).\nBest strategy for it: ${x.playbook || 'SMC'}. Score ${x.sc}/100, reward to risk ${rr.toFixed(1)}.\nWhy: ${why || 'see score'}\nLimit ${fx(x.en)}  Stop ${fx(x.sl)}  Target ${fx(x.tp)}\n${sizeTxt(sym, x.en, x.sl, BAL * RISK / 100)}\nPlace this order?`,
+            { reply_markup: { inline_keyboard: [[{ text: 'Place order', callback_data: 'ay' + a.n }, { text: 'Skip', callback_data: 'an' + a.n }]] } });
+          continue;
+        }
+        if (S.askRes[a.n] === 'no' || S.askRes[a.n] !== 'yes') continue; // skipped, or still waiting for your answer
+      }
       const o = { id, sym, tf, dir: x.dir, en: x.en, sl: x.sl, tp: x.tp, rr: Math.abs(x.tp - x.en) / Math.abs(x.en - x.sl),
         sc: x.sc, risk: BAL * RISK / 100, created: now, chk: now, st: 'PENDING',
         session: x.session, kind: x.kind && x.kind !== 'smc' ? x.kind : undefined, scoreWhy: (x.why || []).filter(q => q.hit).map(q => q.id + ':' + q.pts).join(' '), smt: x.smt === true ? 1 : x.smt === false ? 0 : undefined, fvg: x.fvg ? 1 : undefined };
       Object.keys(o).forEach(q => o[q] === undefined && delete o[q]);
       S.orders.unshift(o);
       S.tradesPlaced.n++;
-      await tg(`${sym.replace('USDT', '')} ${x.dir} order placed (${tf}${x.kind && x.kind !== 'smc' ? ', ' + x.playbook : ''})\nLimit ${fx(x.en)}  Stop ${fx(x.sl)}  Target ${fx(x.tp)}\nScore ${x.sc}/100  (${S.tradesPlaced.n}/${MAX_TRADES} for today)`);
+      await tg(`${sym.replace('USDT', '')} ${x.dir} order placed (${tf}${x.kind && x.kind !== 'smc' ? ', ' + x.playbook : ''})\nLimit ${fx(x.en)}  Stop ${fx(x.sl)}  Target ${fx(x.tp)}\nScore ${x.sc}/100  (${S.tradesPlaced.n}/${MAX_TRADES} for today)\n${sizeTxt(sym, x.en, x.sl, o.risk)}`);
     } catch (e) { console.log(`scan ${sym} ${tf} failed:`, e.message); }
   }
 
