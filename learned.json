@@ -1,10 +1,17 @@
 {
- "updated": "2026-12-21T14:41:09+00:00",
- "closedOrders": 4,
+ "updated": "2026-12-28T15:57:59+00:00",
+ "closedOrders": 8,
  "wins": 1,
  "minSamples": 20,
  "avoid": [],
  "strong": [],
- "watch": [],
+ "watch": [
+  {
+   "bucket": "score 80-89",
+   "n": 5,
+   "winRate": 0.0,
+   "breakeven": 0.305
+  }
+ ],
  "note": "Advisory. A bucket is only flagged after enough orders and a 95% interval that clears breakeven. Small samples stay in watch."
 }
