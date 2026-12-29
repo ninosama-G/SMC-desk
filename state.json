@@ -31,7 +31,7 @@
    "sc": 75,
    "risk": 10,
    "created": 1798533920312,
-   "chk": 1798536000000,
+   "chk": 1798536900000,
    "st": "OPEN",
    "session": "lkz",
    "kind": "pull",
@@ -348,7 +348,7 @@
  ],
  "webhookNote": "2026-12-19",
  "learn": {
-  "updated": 1798536620216,
+  "updated": 1798536920128,
   "closedInWindow": 363,
   "windowDays": 45,
   "minN": 20,
