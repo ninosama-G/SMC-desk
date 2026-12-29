@@ -1,6 +1,24 @@
 {
  "orders": [
   {
+   "id": "SOLUSDT|15m|LONG|1798533000000",
+   "sym": "SOLUSDT",
+   "tf": "15m",
+   "dir": "LONG",
+   "en": 60.03,
+   "sl": 59.356857142857145,
+   "tp": 61.376285714285714,
+   "rr": 2,
+   "sc": 75,
+   "risk": 10,
+   "created": 1798533920312,
+   "chk": 1798533920312,
+   "st": "PENDING",
+   "session": "lkz",
+   "kind": "pull",
+   "scoreWhy": "base:45 trend:15 kz:10 bonus:10 adx:10 pdx:-15"
+  },
+  {
    "id": "SOLUSDT|15m|LONG|1798279200000",
    "sym": "SOLUSDT",
    "tf": "15m",
@@ -297,7 +315,7 @@
  },
  "tradesPlaced": {
   "day": "2026-12-29",
-  "n": 0
+  "n": 1
  },
  "gate": {
   "day": "2026-12-29",
@@ -310,7 +328,7 @@
  ],
  "webhookNote": "2026-12-19",
  "learn": {
-  "updated": 1798533318831,
+  "updated": 1798533920312,
   "closedInWindow": 363,
   "windowDays": 45,
   "minN": 20,
@@ -337,5 +355,12 @@
   "seedTrades": 357
  },
  "weeklyDay": "2026-12-27",
- "askRes": {}
+ "askRes": {},
+ "askMap": {
+  "ETHUSDT|15m|LONG|1798533000000": {
+   "n": 1,
+   "at": 1798533920312
+  }
+ },
+ "askSeq": 1
 }
