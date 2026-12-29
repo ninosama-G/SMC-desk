@@ -1,6 +1,24 @@
 {
  "orders": [
   {
+   "id": "ETHUSDT|15m|LONG|1798533000000",
+   "sym": "ETHUSDT",
+   "tf": "15m",
+   "dir": "LONG",
+   "en": 1565.53,
+   "sl": 1557.3755,
+   "tp": 1581.8389999999997,
+   "rr": 2,
+   "sc": 85,
+   "risk": 10,
+   "created": 1798534220547,
+   "chk": 1798534220547,
+   "st": "PENDING",
+   "session": "lkz",
+   "kind": "sess",
+   "scoreWhy": "base:45 kz:10 bonus:10 adx:10 pd:10"
+  },
+  {
    "id": "SOLUSDT|15m|LONG|1798533000000",
    "sym": "SOLUSDT",
    "tf": "15m",
@@ -12,11 +30,12 @@
    "sc": 75,
    "risk": 10,
    "created": 1798533920312,
-   "chk": 1798533920312,
-   "st": "PENDING",
+   "chk": 1798534200000,
+   "st": "OPEN",
    "session": "lkz",
    "kind": "pull",
-   "scoreWhy": "base:45 trend:15 kz:10 bonus:10 adx:10 pdx:-15"
+   "scoreWhy": "base:45 trend:15 kz:10 bonus:10 adx:10 pdx:-15",
+   "fillT": 1798533900000
   },
   {
    "id": "SOLUSDT|15m|LONG|1798279200000",
@@ -315,7 +334,7 @@
  },
  "tradesPlaced": {
   "day": "2026-12-29",
-  "n": 1
+  "n": 2
  },
  "gate": {
   "day": "2026-12-29",
@@ -328,7 +347,7 @@
  ],
  "webhookNote": "2026-12-19",
  "learn": {
-  "updated": 1798533920312,
+  "updated": 1798534220547,
   "closedInWindow": 363,
   "windowDays": 45,
   "minN": 20,
@@ -355,7 +374,9 @@
   "seedTrades": 357
  },
  "weeklyDay": "2026-12-27",
- "askRes": {},
+ "askRes": {
+  "1": "yes"
+ },
  "askMap": {
   "ETHUSDT|15m|LONG|1798533000000": {
    "n": 1,
