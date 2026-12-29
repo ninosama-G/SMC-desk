@@ -33,12 +33,14 @@
    "sc": 75,
    "risk": 10,
    "created": 1798533920312,
-   "chk": 1798540500000,
-   "st": "OPEN",
+   "chk": 1798541400000,
+   "st": "LOSS",
    "session": "lkz",
    "kind": "pull",
    "scoreWhy": "base:45 trend:15 kz:10 bonus:10 adx:10 pdx:-15",
-   "fillT": 1798533900000
+   "fillT": 1798533900000,
+   "r": -1,
+   "closeT": 1798541160000
   },
   {
    "id": "SOLUSDT|15m|LONG|1798279200000",
@@ -350,7 +352,7 @@
  ],
  "webhookNote": "2026-12-19",
  "learn": {
-  "updated": 1798541118282,
+  "updated": 1798541423022,
   "closedInWindow": 364,
   "windowDays": 45,
   "minN": 20,
