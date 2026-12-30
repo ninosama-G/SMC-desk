@@ -1,6 +1,24 @@
 {
  "orders": [
   {
+   "id": "ETHUSDT|15m|LONG|1798632900000",
+   "sym": "ETHUSDT",
+   "tf": "15m",
+   "dir": "LONG",
+   "en": 1577.91,
+   "sl": 1572.4872142857141,
+   "tp": 1588.755571428572,
+   "rr": 2,
+   "sc": 75,
+   "risk": 10,
+   "created": 1798633824688,
+   "chk": 1798633824688,
+   "st": "PENDING",
+   "session": "nkz",
+   "kind": "pull",
+   "scoreWhy": "base:45 trend:15 kz:10 bonus:10 adx:10 pdx:-15"
+  },
+  {
    "id": "ETHUSDT|15m|LONG|1798533000000",
    "sym": "ETHUSDT",
    "tf": "15m",
@@ -339,7 +357,7 @@
  },
  "tradesPlaced": {
   "day": "2026-12-30",
-  "n": 0
+  "n": 1
  },
  "gate": {
   "day": "2026-12-30",
@@ -352,7 +370,7 @@
  ],
  "webhookNote": "2026-12-19",
  "learn": {
-  "updated": 1798633519604,
+  "updated": 1798633824688,
   "closedInWindow": 365,
   "windowDays": 45,
   "minN": 20,
