@@ -373,15 +373,15 @@
  "started": 1793732156327,
  "tgOffset": 191395727,
  "tz": "Asia/Calcutta",
- "askedDay": "2026-12-30",
+ "askedDay": "2026-12-31",
  "today": {
-  "day": "2026-12-30",
+  "day": "2026-12-31",
   "on": true,
-  "at": 1798603434135
+  "auto": true
  },
  "tradesPlaced": {
-  "day": "2026-12-30",
-  "n": 2
+  "day": "2026-12-31",
+  "n": 0
  },
  "gate": {
   "day": "2026-12-30",
@@ -394,7 +394,7 @@
  ],
  "webhookNote": "2026-12-19",
  "learn": {
-  "updated": 1798673122726,
+  "updated": 1798673421141,
   "closedInWindow": 367,
   "windowDays": 45,
   "minN": 20,
