@@ -352,7 +352,7 @@
  ],
  "webhookNote": "2026-12-19",
  "learn": {
-  "updated": 1798630220530,
+  "updated": 1798630517562,
   "closedInWindow": 365,
   "windowDays": 45,
   "minN": 20,
@@ -380,7 +380,8 @@
  },
  "weeklyDay": "2026-12-27",
  "askRes": {
-  "1": "yes"
+  "1": "yes",
+  "4": "yes"
  },
  "askMap": {
   "BTCUSDT|15m|SHORT|1798621200000": {
