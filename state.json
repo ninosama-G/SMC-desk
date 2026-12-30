@@ -12,12 +12,14 @@
    "sc": 75,
    "risk": 10,
    "created": 1798634722210,
-   "chk": 1798636800000,
-   "st": "OPEN",
+   "chk": 1798637100000,
+   "st": "LOSS",
    "session": "nkz",
    "kind": "pull",
    "scoreWhy": "base:45 trend:15 kz:10 bonus:10 adx:10 pdx:-15",
-   "fillT": 1798634700000
+   "fillT": 1798634700000,
+   "r": -1,
+   "closeT": 1798636860000
   },
   {
    "id": "ETHUSDT|15m|LONG|1798632900000",
@@ -31,12 +33,14 @@
    "sc": 75,
    "risk": 10,
    "created": 1798633824688,
-   "chk": 1798636800000,
-   "st": "OPEN",
+   "chk": 1798637100000,
+   "st": "LOSS",
    "session": "nkz",
    "kind": "pull",
    "scoreWhy": "base:45 trend:15 kz:10 bonus:10 adx:10 pdx:-15",
-   "fillT": 1798633800000
+   "fillT": 1798633800000,
+   "r": -1,
+   "closeT": 1798636860000
   },
   {
    "id": "ETHUSDT|15m|LONG|1798533000000",
@@ -390,7 +394,7 @@
  ],
  "webhookNote": "2026-12-19",
  "learn": {
-  "updated": 1798636821366,
+  "updated": 1798637117114,
   "closedInWindow": 365,
   "windowDays": 45,
   "minN": 20,
