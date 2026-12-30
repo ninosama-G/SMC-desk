@@ -12,11 +12,12 @@
    "sc": 75,
    "risk": 10,
    "created": 1798633824688,
-   "chk": 1798633824688,
-   "st": "PENDING",
+   "chk": 1798634100000,
+   "st": "OPEN",
    "session": "nkz",
    "kind": "pull",
-   "scoreWhy": "base:45 trend:15 kz:10 bonus:10 adx:10 pdx:-15"
+   "scoreWhy": "base:45 trend:15 kz:10 bonus:10 adx:10 pdx:-15",
+   "fillT": 1798633800000
   },
   {
    "id": "ETHUSDT|15m|LONG|1798533000000",
@@ -370,7 +371,7 @@
  ],
  "webhookNote": "2026-12-19",
  "learn": {
-  "updated": 1798633824688,
+  "updated": 1798634117479,
   "closedInWindow": 365,
   "windowDays": 45,
   "minN": 20,
