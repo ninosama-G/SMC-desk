@@ -352,7 +352,7 @@
  ],
  "webhookNote": "2026-12-19",
  "learn": {
-  "updated": 1798621820021,
+  "updated": 1798622119685,
   "closedInWindow": 365,
   "windowDays": 45,
   "minN": 20,
@@ -383,10 +383,14 @@
   "1": "yes"
  },
  "askMap": {
-  "ETHUSDT|15m|LONG|1798533000000": {
-   "n": 1,
-   "at": 1798533920312
+  "BTCUSDT|15m|SHORT|1798621200000": {
+   "n": 2,
+   "at": 1798622119685
+  },
+  "ETHUSDT|15m|SHORT|1798621200000": {
+   "n": 3,
+   "at": 1798622119685
   }
  },
- "askSeq": 1
+ "askSeq": 3
 }
