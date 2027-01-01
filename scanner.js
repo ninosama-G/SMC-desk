@@ -308,7 +308,7 @@ async function main() {
         if (!a) {
           a = S.askMap[id] = { n: (S.askSeq = (S.askSeq || 0) + 1), at: now };
           const rr = Math.abs(x.tp - x.en) / Math.abs(x.en - x.sl), why = (x.why || []).filter(q => q.hit).map(q => q.id).join(', ');
-          await tg(`Solid ${x.dir} setup on ${sym.replace('USDT', '')} (${tf}).\nBest strategy for it: ${x.playbook || 'SMC'}. Score ${x.sc}/100, reward to risk ${rr.toFixed(1)}.\nWhy: ${why || 'see score'}\nLimit ${fx(x.en)}  Stop ${fx(x.sl)}  Target ${fx(x.tp)}\n${sizeTxt(sym, x.en, x.sl, BAL * RISK / 100)}\nPlace this order?`,
+          await tg(`Solid ${x.dir} setup on ${sym.replace('USDT', '')} (${tf}).\nBest strategy for it: ${x.playbook || 'SMC'}. Score ${x.sc}/100, reward to risk ${rr.toFixed(1)}.\nWhy: ${why || 'see score'}\nLimit ${fx(x.en)}  Stop ${fx(x.sl)}  Target ${fx(x.tp)}\n${sizeTxt(sym, x.en, x.sl, BAL * RISK / 100)}\nThree views, same trade:\n${E.views(x, fx).map(v => `${v.school}: ${v.say}. ${v.act}.`).join('\n')}\nPlace this order?`,
             { reply_markup: { inline_keyboard: [[{ text: 'Place order', callback_data: 'ay' + a.n }, { text: 'Skip', callback_data: 'an' + a.n }]] } });
           continue;
         }

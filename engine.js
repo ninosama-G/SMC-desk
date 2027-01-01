@@ -521,7 +521,20 @@
       return null;
     }
 
-    return { cfg: C, analyze, evalOrder, scanLong, mir, tradingDay, localParts, localHour, validTz, piv, ema, atr, adx, fx,
+    // the same trade as three schools would name it (a label view, it does not add confirmation)
+    function views(x, fx2) {
+      const f = fx2 || (v => String(v)), up = x.dir === 'LONG', k = x.kind || 'smc', side = up ? 'Buy' : 'Sell';
+      const lvl = x.lvl !== undefined ? f(x.lvl) : '', ob = x.lo !== undefined ? `${f(x.lo)} to ${f(x.hi)}` : '';
+      const T = {
+        smc: [`${up ? 'Sell' : 'Buy'}-side liquidity taken at ${lvl}, then displacement`, `${up ? 'Bullish' : 'Bearish'} order block ${ob}${x.fvg ? ' with a fair value gap' : ''}`, `${up ? 'Support' : 'Resistance'} near ${lvl}, price rejected`],
+        pull: ['Retracement in the trend, continuation entry', 'Trend intact, pullback into the average zone', 'Trend pullback to the moving average'],
+        sess: [`Asia ${up ? 'low' : 'high'} liquidity swept in the London killzone`, `Range liquidity taken at ${lvl}, reversal`, `False break of the Asia range at ${lvl}`],
+        box: ['Consolidation, then displacement out of the range', 'Range break with structure shift', `Breakout from the box at ${lvl}`],
+        amd: ['Accumulation, manipulation, distribution (Judas swing)', `Manipulation sweep at ${lvl}, then reversal`, 'False break then reversal']
+      }[k] || ['', '', ''];
+      return [{ school: 'ICT', say: T[0], act: side }, { school: 'SMC', say: T[1], act: side }, { school: 'Price Action', say: T[2], act: side }];
+    }
+    return { cfg: C, views, analyze, evalOrder, scanLong, mir, tradingDay, localParts, localHour, validTz, piv, ema, atr, adx, fx,
       prevDayLevels, equalLevels, equalGroups, internalTarget, ladder, watchText, sessionRanges, sessionRibbon, biasStack, dealingRange,
       trendOf, lastBreak, smtCheck, peerOf, killzone, riskBlock, autoLearn, learnInput, learnLabel, setAutoBlocks, closedRToday, openHeat, heatOf, corrOf, performance, scoreBand, comboOf, inBlackout, hmText, PBN };
   }

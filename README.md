@@ -170,6 +170,7 @@ Every type uses the same score chips, minimum score, targets, risk desk and aler
 - **Weekly loss lock:** no new orders once the last 7 days are at -6R (`WEEK_LOSS_R`, 0 = off).
 - **Loss streak pause:** 3 losses in a row pauses new orders for 12 hours (`STREAK_MAX`, 0 = off).
 - **Strategy question:** when a setup scores 80 or more (`ASK_MIN`, 0 = never ask), the bot names the best strategy for it, shows entry, stop, target, reward to risk and size, and asks **Place order** or **Skip** in Telegram. Lower scores are placed automatically as before. For the buttons to work with the Worker, redeploy `worker/worker.js`.
+- **Three views, same trade:** under the chart and in the Telegram question, each setup is described the way an ICT, an SMC and a Price Action trader would name it (for example sell-side liquidity, bullish order block, support). It is one price event with three names, not extra confirmation.
 
 ## Risk desk
 

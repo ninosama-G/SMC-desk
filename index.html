@@ -301,7 +301,7 @@ html body #deskbtn{background:linear-gradient(180deg,#316FE0,#2457C0);border:1px
 <div class="card" id="riskline"></div>
 <div class="card" id="gate"></div>
 <div class="card" id="sum"></div>
-<div class="card" id="chartcard"><div class="r1"><h2 style="margin:0">Chart</h2><span class="livetag" id="livetag"></span><span class="chips" id="csym" style="margin-left:auto"></span></div><div class="r1 ctools"><span class="chips" id="ctf"></span><span class="zbtns"><button id="zout" aria-label="Zoom out">&minus;</button><button id="zin" aria-label="Zoom in">+</button><button id="zlive">Live</button></span></div><canvas id="cv" role="img" aria-label="Live price chart. Drag to move, pinch to zoom."></canvas><div class="mut" id="cvnote"></div></div>
+<div class="card" id="chartcard"><div class="r1"><h2 style="margin:0">Chart</h2><span class="livetag" id="livetag"></span><span class="chips" id="csym" style="margin-left:auto"></span></div><div class="r1 ctools"><span class="chips" id="ctf"></span><span class="zbtns"><button id="zout" aria-label="Zoom out">&minus;</button><button id="zin" aria-label="Zoom in">+</button><button id="zlive">Live</button></span></div><canvas id="cv" role="img" aria-label="Live price chart. Drag to move, pinch to zoom."></canvas><div class="mut" id="cvnote"></div><div id="views"></div></div>
 <div class="card"><div class="r1"><h2 style="margin:0">TradingView chart</h2><a id="tvlink" class="mut" style="margin-left:auto" target="_blank" rel="noopener">Open in TradingView</a></div><div id="tv" style="margin-top:8px;min-height:320px"></div><div class="mut">TradingView price chart for the coin and timeframe picked above. Your orders are drawn on the chart above.</div></div>
 <div class="card"><h2>Watching</h2><div id="watch"></div></div>
 <div class="card">
@@ -851,6 +851,7 @@ function drawChart(){
     g.fillStyle='#8fa6b4';g.fillText(l1,bx+8,15);g.fillStyle='#e6eef3';g.fillText(l2,bx+8,30);g.font='10px Sora,system-ui,sans-serif';
   }
   $('#livetag').innerHTML=live?(wsOk?'<span class="pos">● LIVE</span>':'<span class="mut">● waiting</span>'):'<span class="amb">● scrolled back</span>';
+  try{const vw=$('#views');if(vw){const hv=x&&x.t?`<div class="mut" style="margin-top:8px"><b>Three views, same trade</b></div>`+ENG().views(x,fx).map(v=>`<div style="margin-top:4px"><span class="amb">${v.school}</span> ${v.say}. <b>${v.act}.</b></div>`).join('')+`<div class="mut" style="margin-top:6px;font-size:11px">One price event, three names. It is not extra confirmation.</div>`:'';if(vw._h!==hv){vw._h=hv;vw.innerHTML=hv}}}catch(_){}
   $('#cvnote').textContent=`${sym.replace('USDT','')} ${S.tf}, ${V.n} candles${live?'':', '+offI+' back'}. Drag to move, pinch to zoom, hold to inspect, double-tap for live.`+(boxes.length?' Green: target, red: stop, dashed: not filled yet.':' No active setup or order.');
 }
 (function chartTouch(){
