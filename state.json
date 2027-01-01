@@ -12,7 +12,7 @@
    "sc": 75,
    "risk": 10,
    "created": 1798810217116,
-   "chk": 1798812600000,
+   "chk": 1798813500000,
    "st": "OPEN",
    "session": "nkz",
    "kind": "box",
@@ -413,7 +413,7 @@
  ],
  "webhookNote": "2026-12-19",
  "learn": {
-  "updated": 1798813231183,
+  "updated": 1798813533228,
   "closedInWindow": 251,
   "windowDays": 45,
   "minN": 20,
