@@ -167,6 +167,7 @@ Every type uses the same score chips, minimum score, targets, risk desk and aler
 ## Risk sizing and strategy questions (new)
 
 - **Size on every alert:** each order message shows the risk in dollars, the position size in coins, and the position value (from your `BAL` and `RISK` settings).
+- **Stop away from the sweep:** the stop now sits 0.5 ATR beyond the swept extreme instead of 0.1 (`SL_BUF_ATR`, set 0.1 for the old tight stop). Wider stop means a smaller position for the same dollar risk.
 - **Weekly loss lock:** no new orders once the last 7 days are at -6R (`WEEK_LOSS_R`, 0 = off).
 - **Loss streak pause:** 3 losses in a row pauses new orders for 12 hours (`STREAK_MAX`, 0 = off).
 - **Strategy question:** when a setup scores 80 or more (`ASK_MIN`, 0 = never ask), the bot names the best strategy for it, shows entry, stop, target, reward to risk and size, and asks **Place order** or **Skip** in Telegram. Lower scores are placed automatically as before. For the buttons to work with the Worker, redeploy `worker/worker.js`.

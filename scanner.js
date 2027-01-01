@@ -102,6 +102,7 @@ const E = require('./engine.js').create({
   CORR_HEAT: process.env.CORR_HEAT === 'on', // CORR_HEAT=on: correlated same-direction trades use more of MAX_HEAT_R
   DAILY_LOSS_R: DL_DEF, MAX_HEAT_R: numOrNull(process.env.MAX_HEAT_R),
   MAX_SAME_DIR: numOrNull(process.env.MAX_SAME_DIR) === null ? 2 : +process.env.MAX_SAME_DIR, // 0 turns the same-direction cap off
+  SL_BUF_ATR: numOrNull(process.env.SL_BUF_ATR) === null ? 0.5 : +process.env.SL_BUF_ATR, // SL_BUF_ATR=0.1 gives the old tight stop
   BE_AT_R: BE_DEF, BLACKOUTS: parseBlackouts(process.env.NEWS_BLACKOUT)
 });
 const { analyze, scanLong, mir, evalOrder, validTz, localParts, localHour, tradingDay } = E;

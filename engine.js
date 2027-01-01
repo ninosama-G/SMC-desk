@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const TFMS = { '5m': 3e5, '15m': 9e5, '1h': 36e5, '4h': 144e5, '1d': 864e5 };
-  const DEFAULTS = {
+  const DEFAULTS = { SL_BUF_ATR: 0.5, // stop sits this many ATR beyond the swept extreme (was 0.1, almost on the sweep)
     MIN: 70, ADX_MIN: 20, MIN_STOP: 0, MIN_RR: 2, KZ_ONLY: false, EQ_TOL: 0.001, REQUIRE_LEVEL: true, MAX_TRADES: 3, CUT: 21,
     DISP_OUTER: 0.25,       // displacement candle must close in the outer 25% of its range
     LEGACY_SCORE: false,    // true = old scoring only (backtest baseline): no P/D, FVG, SMT, displacement cap
@@ -203,7 +203,7 @@
         let ob = -1;
         for (let i = d - 1; i >= Math.max(0, s - 4); i--) { if (c[i].c < c[i].o) { ob = i; break; } }
         if (ob < 0) continue;
-        const lo = c[ob].l, hi = c[ob].h, en = (lo + hi) / 2, sl = c[s].l - 0.1 * a;
+        const lo = c[ob].l, hi = c[ob].h, en = (lo + hi) / 2, sl = c[s].l - C.SL_BUF_ATR * a;
         const rng = c[d].h - c[d].l, dOuter = rng > 0 ? (c[d].c - c[d].l) / rng >= 1 - C.DISP_OUTER : false;
         let fvg = null; // gap left by the displacement push (needs the candle after it)
         if (d >= 1 && d + 1 < n && c[d + 1].l > c[d - 1].h) { const g = { lo: c[d - 1].h, hi: c[d + 1].l }; if (g.lo <= hi && g.hi >= lo) fvg = g; }
@@ -273,16 +273,16 @@
       const x = c[i], rng = x.h - x.l; if (i < 52 || rng <= 0) return null;
       let lo3 = Infinity, hi3 = -Infinity, tl = false, ts = false, dl = false, ds = false;
       for (let j = i - 2; j <= i; j++) { lo3 = Math.min(lo3, c[j].l); hi3 = Math.max(hi3, c[j].h); if (c[j].l <= e20[j]) tl = true; if (c[j].h >= e20[j]) ts = true; if (j < i && c[j].c <= e20[j]) dl = true; if (j < i && c[j].c >= e20[j]) ds = true; }
-      if (up && e20[i] > e50[i] && tl && dl && x.c > e20[i] && x.c > x.o) { const sl = lo3 - 0.1 * a; if (riskOk(x.c, sl, a)) return { dir: 'LONG', en: x.c, sl, bonus: (x.c - x.l) / rng >= 0.6 }; }
-      if (dn && e20[i] < e50[i] && ts && ds && x.c < e20[i] && x.c < x.o) { const sl = hi3 + 0.1 * a; if (riskOk(x.c, sl, a)) return { dir: 'SHORT', en: x.c, sl, bonus: (x.h - x.c) / rng >= 0.6 }; }
+      if (up && e20[i] > e50[i] && tl && dl && x.c > e20[i] && x.c > x.o) { const sl = lo3 - C.SL_BUF_ATR * a; if (riskOk(x.c, sl, a)) return { dir: 'LONG', en: x.c, sl, bonus: (x.c - x.l) / rng >= 0.6 }; }
+      if (dn && e20[i] < e50[i] && ts && ds && x.c < e20[i] && x.c < x.o) { const sl = hi3 + C.SL_BUF_ATR * a; if (riskOk(x.c, sl, a)) return { dir: 'SHORT', en: x.c, sl, bonus: (x.h - x.c) / rng >= 0.6 }; }
       return null;
     }
     // Asia range swept during the London killzone, then closed back inside
     function sessSetup(c, a, as, i) {
       const x = c[i], h = new Date(x.t).getUTCHours();
       if (!as || !as.done || h < 7 || h > 9 || as.hi - as.lo < a) return null;
-      if (x.l < as.lo && x.c > as.lo && x.c > x.o) { const sl = x.l - 0.1 * a; if (riskOk(x.c, sl, a)) return { dir: 'LONG', en: x.c, sl, bonus: as.lo - x.l >= 0.3 * a, lvl: as.lo }; }
-      if (x.h > as.hi && x.c < as.hi && x.c < x.o) { const sl = x.h + 0.1 * a; if (riskOk(x.c, sl, a)) return { dir: 'SHORT', en: x.c, sl, bonus: x.h - as.hi >= 0.3 * a, lvl: as.hi }; }
+      if (x.l < as.lo && x.c > as.lo && x.c > x.o) { const sl = x.l - C.SL_BUF_ATR * a; if (riskOk(x.c, sl, a)) return { dir: 'LONG', en: x.c, sl, bonus: as.lo - x.l >= 0.3 * a, lvl: as.lo }; }
+      if (x.h > as.hi && x.c < as.hi && x.c < x.o) { const sl = x.h + C.SL_BUF_ATR * a; if (riskOk(x.c, sl, a)) return { dir: 'SHORT', en: x.c, sl, bonus: x.h - as.hi >= 0.3 * a, lvl: as.hi }; }
       return null;
     }
     // Judas swing / AMD (accumulation, manipulation, distribution): the Asia range is the accumulation, a sweep of one side in the
@@ -293,8 +293,8 @@
       if (!as || !as.done || as.open == null || h < 8 || h > 11 || i < 20) return null;
       const rng = as.hi - as.lo, body = Math.abs(x.c - x.o); if (rng < a || rng > 10 * a || body < 0.8 * a) return null;
       const w = c.slice(i - 16, i + 1), lo = Math.min(...w.map(q => q.l)), hi = Math.max(...w.map(q => q.h));
-      if (lo < as.lo && hi <= as.hi && x.c > as.open && x.c > x.o && c[i - 1].c <= as.open) { const sl = lo - 0.1 * a; if (riskOk(x.c, sl, a)) return { dir: 'LONG', en: x.c, sl, bonus: as.lo - lo >= 0.3 * a, lvl: as.lo }; }
-      if (hi > as.hi && lo >= as.lo && x.c < as.open && x.c < x.o && c[i - 1].c >= as.open) { const sl = hi + 0.1 * a; if (riskOk(x.c, sl, a)) return { dir: 'SHORT', en: x.c, sl, bonus: hi - as.hi >= 0.3 * a, lvl: as.hi }; }
+      if (lo < as.lo && hi <= as.hi && x.c > as.open && x.c > x.o && c[i - 1].c <= as.open) { const sl = lo - C.SL_BUF_ATR * a; if (riskOk(x.c, sl, a)) return { dir: 'LONG', en: x.c, sl, bonus: as.lo - lo >= 0.3 * a, lvl: as.lo }; }
+      if (hi > as.hi && lo >= as.lo && x.c < as.open && x.c < x.o && c[i - 1].c >= as.open) { const sl = hi + C.SL_BUF_ATR * a; if (riskOk(x.c, sl, a)) return { dir: 'SHORT', en: x.c, sl, bonus: hi - as.hi >= 0.3 * a, lvl: as.hi }; }
       return null;
     }
     // box breakout (Darvas style): a high that held 4+ candles, floor = lowest low since, entry on the retest of the ceiling
@@ -307,8 +307,8 @@
         if (k < i - 30 || k > i - 4) continue;
         let f = dir > 0 ? 1e18 : 0; for (let j = k; j < i; j++) f = dir > 0 ? Math.min(f, c[j].l) : Math.max(f, c[j].h);
         const hgt = Math.abs(m - f); if (hgt < 1.2 * a || hgt > 6 * a) continue;
-        if (dir > 0 && x.c > m && x.c > x.o && c[i - 1].c <= m) { const sl = f - 0.1 * a; if (riskOk(m, sl, a)) return { dir: 'LONG', en: m, sl, bonus: body >= a && (x.c - x.l) / rng >= 0.7, lvl: m }; }
-        if (dir < 0 && x.c < m && x.c < x.o && c[i - 1].c >= m) { const sl = f + 0.1 * a; if (riskOk(m, sl, a)) return { dir: 'SHORT', en: m, sl, bonus: body >= a && (x.h - x.c) / rng >= 0.7, lvl: m }; }
+        if (dir > 0 && x.c > m && x.c > x.o && c[i - 1].c <= m) { const sl = f - C.SL_BUF_ATR * a; if (riskOk(m, sl, a)) return { dir: 'LONG', en: m, sl, bonus: body >= a && (x.c - x.l) / rng >= 0.7, lvl: m }; }
+        if (dir < 0 && x.c < m && x.c < x.o && c[i - 1].c >= m) { const sl = f + C.SL_BUF_ATR * a; if (riskOk(m, sl, a)) return { dir: 'SHORT', en: m, sl, bonus: body >= a && (x.h - x.c) / rng >= 0.7, lvl: m }; }
       }
       return null;
     }
