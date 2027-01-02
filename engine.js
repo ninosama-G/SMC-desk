@@ -8,7 +8,8 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const TFMS = { '5m': 3e5, '15m': 9e5, '1h': 36e5, '4h': 144e5, '1d': 864e5 };
-  const DEFAULTS = { SL_BUF_ATR: 0.5, // stop sits this many ATR beyond the swept extreme (was 0.1, almost on the sweep)
+  const DEFAULTS = { VP_FILTER: false, VP_N: 96, VP_MIN_REL: 0.35, VP_MAX_ATR: 2, // volume check (off unless VP_FILTER=on): the entry price needs company (volume) and the point of control must be close
+  SL_BUF_ATR: 0.5, // stop sits this many ATR beyond the swept extreme (was 0.1, almost on the sweep)
     MIN: 70, ADX_MIN: 20, MIN_STOP: 0, MIN_RR: 2, KZ_ONLY: false, EQ_TOL: 0.001, REQUIRE_LEVEL: true, MAX_TRADES: 3, CUT: 21,
     DISP_OUTER: 0.25,       // displacement candle must close in the outer 25% of its range
     LEGACY_SCORE: false,    // true = old scoring only (backtest baseline): no P/D, FVG, SMT, displacement cap
@@ -314,7 +315,7 @@
     }
 
     // ---------- analysis ----------
-    function analyze(all, now, h1, tz, ex) {
+    function analyze0(all, now, h1, tz, ex) {
       now = now || new Date(); ex = ex || {};
       const c = all.slice(0, -1), px = all[all.length - 1].c, a = atr(c);
       const cl = c.map(x => x.c), e50 = ema(cl, 50).at(-1), e200 = ema(cl, 200).at(-1);
@@ -521,6 +522,30 @@
       return null;
     }
 
+    // ---------- volume check: "don't count the touches, look at the volume" ----------
+    function vpStats(c, n) {
+      const w = c.filter(q => q.v > 0).slice(-n); if (w.length < Math.min(n, 48)) return null;
+      let lo = Infinity, hi = -Infinity; w.forEach(q => { if (q.l < lo) lo = q.l; if (q.h > hi) hi = q.h; });
+      const B = 40, step = (hi - lo) / B || 1, vol = new Array(B).fill(0);
+      w.forEach(q => { const a = Math.min(B - 1, Math.floor((q.l - lo) / step)), b = Math.min(B - 1, Math.floor((q.h - lo) / step)); for (let k = a; k <= b; k++) vol[k] += q.v / (b - a + 1); });
+      let poc = 0; vol.forEach((v, k) => { if (v > vol[poc]) poc = k; });
+      const atr = w.slice(-14).reduce((s, q) => s + (q.h - q.l), 0) / Math.min(14, w.length);
+      return { lo, step, vol, poc, atr };
+    }
+    // true when the entry has company (volume at its price, at least VP_MIN_REL of the busiest price) and the busiest price (point of control) is within VP_MAX_ATR of the entry. No volume data: never blocks.
+    function vpOk(all, x, force) {
+      if (!(force || C.VP_FILTER)) return true;
+      const st = vpStats(all, C.VP_N); if (!st || !(st.vol[st.poc] > 0)) return true;
+      const k = Math.min(st.vol.length - 1, Math.max(0, Math.floor((x.en - st.lo) / st.step)));
+      const near = Math.max(st.vol[Math.max(0, k - 1)], st.vol[k], st.vol[Math.min(st.vol.length - 1, k + 1)]);
+      const pocP = st.lo + (st.poc + 0.5) * st.step;
+      return near / st.vol[st.poc] >= C.VP_MIN_REL && Math.abs(pocP - x.en) <= C.VP_MAX_ATR * st.atr;
+    }
+    function analyze(all, now, h1, tz, ex) {
+      const r = analyze0(all, now, h1, tz, ex);
+      if (r && r.sig && !vpOk(all, r.sig)) { r.vpBlocked = true; r.sig = null; }
+      return r;
+    }
     // the same trade as three schools would name it (a label view, it does not add confirmation)
     function views(x, fx2) {
       const f = fx2 || (v => String(v)), up = x.dir === 'LONG', k = x.kind || 'smc', side = up ? 'Buy' : 'Sell';
@@ -534,7 +559,7 @@
       }[k] || ['', '', ''];
       return [{ school: 'ICT', say: T[0], act: side }, { school: 'SMC', say: T[1], act: side }, { school: 'Price Action', say: T[2], act: side }];
     }
-    return { cfg: C, views, analyze, evalOrder, scanLong, mir, tradingDay, localParts, localHour, validTz, piv, ema, atr, adx, fx,
+    return { cfg: C, views, vpOk, analyze, evalOrder, scanLong, mir, tradingDay, localParts, localHour, validTz, piv, ema, atr, adx, fx,
       prevDayLevels, equalLevels, equalGroups, internalTarget, ladder, watchText, sessionRanges, sessionRibbon, biasStack, dealingRange,
       trendOf, lastBreak, smtCheck, peerOf, killzone, riskBlock, autoLearn, learnInput, learnLabel, setAutoBlocks, closedRToday, openHeat, heatOf, corrOf, performance, scoreBand, comboOf, inBlackout, hmText, PBN };
   }

@@ -38,7 +38,7 @@ async function get(path) {
   }
   throw err;
 }
-const toC = k => ({ t: k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4] });
+const toC = k => ({ t: k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] });
 
 async function tg(text, extra) {
   console.log('ALERT:', text.replace(/\n/g, ' | '));
@@ -102,6 +102,7 @@ const E = require('./engine.js').create({
   CORR_HEAT: process.env.CORR_HEAT === 'on', // CORR_HEAT=on: correlated same-direction trades use more of MAX_HEAT_R
   DAILY_LOSS_R: DL_DEF, MAX_HEAT_R: numOrNull(process.env.MAX_HEAT_R),
   MAX_SAME_DIR: numOrNull(process.env.MAX_SAME_DIR) === null ? 2 : +process.env.MAX_SAME_DIR, // 0 turns the same-direction cap off
+  VP_FILTER: process.env.VP_FILTER === 'on', // VP_FILTER=on: skip setups with no volume at the entry or the busiest price far away (test with walk-forward first)
   SL_BUF_ATR: numOrNull(process.env.SL_BUF_ATR) === null ? 0.5 : +process.env.SL_BUF_ATR, // SL_BUF_ATR=0.1 gives the old tight stop
   BE_AT_R: BE_DEF, BLACKOUTS: parseBlackouts(process.env.NEWS_BLACKOUT)
 });
@@ -377,5 +378,5 @@ async function main() {
   console.log('done.', summary(S.orders));
 }
 
-module.exports = { analyze, evalOrder, scanLong, mir, main, tradingDay };
+module.exports = { analyze, evalOrder, scanLong, mir, main, tradingDay, vpOk: E.vpOk };
 if (require.main === module) main().catch(e => { console.log('fatal', e.message); process.exit(0); });

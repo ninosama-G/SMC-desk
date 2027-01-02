@@ -100,7 +100,7 @@ async function get(path) {
 async function range(sym, iv, start, end, conc = 1) {
   const starts = []; for (let t = start; t < end; t += STEPMS[iv] * 1000) starts.push(t);
   const parts = []; let i = 0, done = 0;
-  await Promise.all(Array.from({ length: conc }, async () => { while (i < starts.length) { const j = i++; parts[j] = (await get(`/api/v3/klines?symbol=${sym}&interval=${iv}&startTime=${starts[j]}&limit=1000`)).map(x => [x[0], +x[1], +x[2], +x[3], +x[4]]); if (++done % 50 === 0) console.log(`  ${sym} ${iv}: ${done}/${starts.length}`); await sleep(200); } }));
+  await Promise.all(Array.from({ length: conc }, async () => { while (i < starts.length) { const j = i++; parts[j] = (await get(`/api/v3/klines?symbol=${sym}&interval=${iv}&startTime=${starts[j]}&limit=1000`)).map(x => [x[0], +x[1], +x[2], +x[3], +x[4], +x[5]]); if (++done % 50 === 0) console.log(`  ${sym} ${iv}: ${done}/${starts.length}`); await sleep(200); } }));
   const out = []; let last = -1; for (const p of parts) for (const x of p) if (x[0] > last && x[0] < end) { out.push(x); last = x[0]; }
   return out;
 }
@@ -110,9 +110,9 @@ async function download() {
   return data;
 }
 const localHour = ms => parseInt(new Intl.DateTimeFormat('en-CA', { timeZone: P.TZ, hour: '2-digit', hour12: false }).formatToParts(new Date(ms)).find(p => p.type === 'hour').value, 10) % 24;
-function replay(data, m) {
+function replay(data, m, vp) {
   const S = {}, TFMS = 9e5, trades = [], perDay = new Map(), book = [];
-  for (const sym of P.SYMS) { const d = data[sym]; S[sym] = { c: d.m15.map(a => ({ t: a[0], o: a[1], h: a[2], l: a[3], c: a[4] })), h1: d.h1.map(a => ({ t: a[0], o: a[1], h: a[2], l: a[3], c: a[4] })), m1: d.m1.map(a => ({ t: a[0], h: a[2], l: a[3] })), hp: 0, mp: 0, seen: new Set() }; }
+  for (const sym of P.SYMS) { const d = data[sym]; S[sym] = { c: d.m15.map(a => ({ t: a[0], o: a[1], h: a[2], l: a[3], c: a[4], v: a[5] })), h1: d.h1.map(a => ({ t: a[0], o: a[1], h: a[2], l: a[3], c: a[4] })), m1: d.m1.map(a => ({ t: a[0], h: a[2], l: a[3] })), hp: 0, mp: 0, seen: new Set() }; }
   const base = S[P.SYMS[0]].c; let i0 = 300; while (i0 < base.length && base[i0].t < data.tStart) i0++;
   for (let i = i0; i < base.length; i++) {
     const now = base[i].t + TFMS, day = m.tradingDay(now, P.TZ), hr = localHour(now), open = hr >= 5 && hr < P.CUT;
@@ -123,6 +123,7 @@ function replay(data, m) {
       if (!open || (perDay.get(day) || 0) >= P.MAXDAY) continue;
       const px = s.c[i].c, all = s.c.slice(i - 299, i + 1).concat([{ t: now, o: px, h: px, l: px, c: px }]), h1 = s.h1.slice(Math.max(0, s.hp - 250), s.hp);
       const x = m.analyze(all, new Date(now), h1, P.TZ).sig; if (!x || !x.live || x.sc < P.MINSCORE) continue;
+      if (vp && m.vpOk && !m.vpOk(all, x, true)) continue; // volume check on
       const id = `${sym}|${x.dir}|${x.t}`; if (s.seen.has(id)) continue;
       if (P.SAME_DIR > 0 && book.filter(b => b.dir === x.dir && b.from <= now && now < b.to).length >= P.SAME_DIR) continue;
       s.seen.add(id);
@@ -137,15 +138,17 @@ function replay(data, m) {
 }
 async function main() {
   const data = process.env.WF_DATA && fs.existsSync(process.env.WF_DATA) ? JSON.parse(fs.readFileSync(process.env.WF_DATA, 'utf8')) : await download();
-  const trades = replay(data, require('./scanner.js')), windows = makeWindows(data.tStart, data.end, P.TRAIN, P.TEST, P.STEP);
+  const scn = require('./scanner.js'), trades = replay(data, scn), tradesVP = process.env.WF_VP === 'off' ? null : replay(data, scn, true), windows = makeWindows(data.tStart, data.end, P.TRAIN, P.TEST, P.STEP);
   console.log(`${trades.length} trades replayed.`);
   const d10 = ms => new Date(ms).toISOString().slice(0, 10), mon = {}; trades.forEach(t => { const k = d10(t.t).slice(0, 7); mon[k] = (mon[k] || 0) + 1; });
   const diag = ['', 'Data check:', ...P.SYMS.map(sy => `  ${sy}: 15m ${data[sy].m15.length} candles ${data[sy].m15.length ? d10(data[sy].m15[0][0]) + ' to ' + d10(data[sy].m15[data[sy].m15.length - 1][0]) : 'none'}, 1m ${data[sy].m1.length} candles ${data[sy].m1.length ? d10(data[sy].m1[0][0]) + ' to ' + d10(data[sy].m1[data[sy].m1.length - 1][0]) : 'none'}`),
     `  Trades by month: ${Object.keys(mon).sort().map(k => k + ' ' + mon[k]).join(', ') || 'none'}`].join('\n');
   const text = (windows.length ? report(trades, windows) : `Not enough history for one ${P.TRAIN}+${P.TEST} day window (have ${P.DAYS} days). Raise WF_DAYS.`) + diag;
   console.log('\n' + text);
+  const vpText = tradesVP && windows.length ? 'SAME TEST WITH THE VOLUME CHECK ON (entry needs volume and the busiest price close by)\n' + report(tradesVP, windows) : '';
+  if (vpText) console.log('\n' + vpText);
   const TG = process.env.TG_TOKEN, CHAT = process.env.TG_CHAT;
-  if (TG && CHAT) { try { const r = await fetch(`https://api.telegram.org/bot${TG}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: CHAT, text: text.slice(0, 3900) }) }); console.log(r.ok ? 'Sent to Telegram.' : `Telegram error ${r.status}`); } catch (e) { console.log('Telegram failed', e.message); } }
+  if (TG && CHAT) for (const t of [text, vpText].filter(Boolean)) { try { const r = await fetch(`https://api.telegram.org/bot${TG}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: CHAT, text: t.slice(0, 3900) }) }); console.log(r.ok ? 'Sent to Telegram.' : `Telegram error ${r.status}`); } catch (e) { console.log('Telegram failed', e.message); } }
 }
 module.exports = { makeWindows, regimeOf, stat, summarize, byRegime, report, replay };
 if (require.main === module) main().catch(e => { console.log('fatal', e.message); process.exit(1); });
