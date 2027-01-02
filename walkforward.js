@@ -139,7 +139,10 @@ async function main() {
   const data = process.env.WF_DATA && fs.existsSync(process.env.WF_DATA) ? JSON.parse(fs.readFileSync(process.env.WF_DATA, 'utf8')) : await download();
   const trades = replay(data, require('./scanner.js')), windows = makeWindows(data.tStart, data.end, P.TRAIN, P.TEST, P.STEP);
   console.log(`${trades.length} trades replayed.`);
-  const text = windows.length ? report(trades, windows) : `Not enough history for one ${P.TRAIN}+${P.TEST} day window (have ${P.DAYS} days). Raise WF_DAYS.`;
+  const d10 = ms => new Date(ms).toISOString().slice(0, 10), mon = {}; trades.forEach(t => { const k = d10(t.t).slice(0, 7); mon[k] = (mon[k] || 0) + 1; });
+  const diag = ['', 'Data check:', ...P.SYMS.map(sy => `  ${sy}: 15m ${data[sy].m15.length} candles ${data[sy].m15.length ? d10(data[sy].m15[0][0]) + ' to ' + d10(data[sy].m15[data[sy].m15.length - 1][0]) : 'none'}, 1m ${data[sy].m1.length} candles ${data[sy].m1.length ? d10(data[sy].m1[0][0]) + ' to ' + d10(data[sy].m1[data[sy].m1.length - 1][0]) : 'none'}`),
+    `  Trades by month: ${Object.keys(mon).sort().map(k => k + ' ' + mon[k]).join(', ') || 'none'}`].join('\n');
+  const text = (windows.length ? report(trades, windows) : `Not enough history for one ${P.TRAIN}+${P.TEST} day window (have ${P.DAYS} days). Raise WF_DAYS.`) + diag;
   console.log('\n' + text);
   const TG = process.env.TG_TOKEN, CHAT = process.env.TG_CHAT;
   if (TG && CHAT) { try { const r = await fetch(`https://api.telegram.org/bot${TG}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: CHAT, text: text.slice(0, 3900) }) }); console.log(r.ok ? 'Sent to Telegram.' : `Telegram error ${r.status}`); } catch (e) { console.log('Telegram failed', e.message); } }
