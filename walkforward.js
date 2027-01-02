@@ -129,7 +129,7 @@ function replay(data, m) {
       const o = { id, sym, dir: x.dir, en: x.en, sl: x.sl, tp: x.tp, rr: Math.abs(x.tp - x.en) / Math.abs(x.en - x.sl), created: now, tf: '15m', st: 'PENDING' }; perDay.set(day, (perDay.get(day) || 0) + 1);
       m.evalOrder(o, s.m1.slice(s.mp, s.mp + 20000));
       const done = o.st === 'WIN' || o.st === 'LOSS' || o.st === 'BE';
-      book.push({ dir: o.dir, from: now, to: done && o.closeT ? o.closeT : Infinity });
+      book.push({ dir: o.dir, from: now, to: o.closeT || Infinity });
       if (done && Number.isFinite(o.r)) { const r0 = Math.abs(o.en - (o.sl0 !== undefined ? o.sl0 : o.sl)), cost = P.FEE * o.en / r0; trades.push({ sym, kind: x.kind || 'smc', t: now, r: o.r, net: o.r - cost, regime: regimeOf(h1) }); }
     }
   }
