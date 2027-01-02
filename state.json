@@ -1,6 +1,24 @@
 {
  "orders": [
   {
+   "id": "SOLUSDT|15m|SHORT|1798882200000",
+   "sym": "SOLUSDT",
+   "tf": "15m",
+   "dir": "SHORT",
+   "en": 57.55,
+   "sl": 57.79928571428571,
+   "tp": 57.05142857142857,
+   "rr": 2,
+   "sc": 75,
+   "risk": 10,
+   "created": 1798883114253,
+   "chk": 1798883114253,
+   "st": "PENDING",
+   "session": "lkz",
+   "kind": "pull",
+   "scoreWhy": "base:45 trend:15 kz:10 bonus:10 adx:10 pdx:-15"
+  },
+  {
    "id": "ETHUSDT|15m|LONG|1798809300000",
    "sym": "ETHUSDT",
    "tf": "15m",
@@ -402,7 +420,7 @@
  },
  "tradesPlaced": {
   "day": "2027-01-02",
-  "n": 0
+  "n": 1
  },
  "gate": {
   "day": "2027-01-02",
@@ -415,7 +433,7 @@
  ],
  "webhookNote": "2026-12-19",
  "learn": {
-  "updated": 1798882826146,
+  "updated": 1798883114253,
   "closedInWindow": 252,
   "windowDays": 45,
   "minN": 20,
