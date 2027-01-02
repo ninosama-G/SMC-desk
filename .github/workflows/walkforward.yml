@@ -7,13 +7,16 @@ on:
         default: '390'
       train:
         description: 'Train window in days'
-        default: '180'
+        default: '120'
       test:
         description: 'Test window in days'
-        default: '60'
+        default: '120'
       step:
         description: 'Step between windows in days'
         default: '30'
+      stop:
+        description: 'Stop distance beyond the sweep, in ATR (0.1 old tight stop, 0.5 current, 1 or 1.5 wider)'
+        default: '0.5'
   schedule:
     - cron: '0 4 1 * *'   # monthly, 1st at 04:00 UTC
 permissions:
@@ -34,6 +37,7 @@ jobs:
           TG_CHAT: ${{ secrets.TG_CHAT }}
           PLAYBOOKS: smc,pull,sess,box,amd   # include the opt-in Judas swing so it is ranked against the others
           WF_DAYS: ${{ inputs.days || '390' }}
-          WF_TRAIN: ${{ inputs.train || '180' }}
-          WF_TEST: ${{ inputs.test || '60' }}
+          WF_TRAIN: ${{ inputs.train || '120' }}
+          WF_TEST: ${{ inputs.test || '120' }}
           WF_STEP: ${{ inputs.step || '30' }}
+          SL_BUF_ATR: ${{ inputs.stop || '0.5' }}
